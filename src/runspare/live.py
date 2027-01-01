@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import probe, stats
 from .config import Config, Host, state_dir
-from .metrics import Metrics, from_probe
+from .metrics import Metrics, degrees, from_probe
 from .scoring import choose, cpu_busy, score_host
 from .session import program, ssh_argv
 
@@ -38,7 +38,7 @@ class Monitor:
         self.silent = 10 + 2 * self.every  # without a reading for this long, a machine counts as offline
         self.points = {h.alias: deque(maxlen=2 * READINGS) for h in cfg.hosts}
         self.last: dict[str, Metrics] = {}
-        self.seen, self.errors, self.processes = {}, {}, {}
+        self.seen, self.errors, self.processes, self.temps = {}, {}, {}, {}
         self.lock = threading.Lock()
         self.stopped = threading.Event()
         self.threads = [threading.Thread(target=self._follow, args=(h,), daemon=True) for h in cfg.hosts]
@@ -110,13 +110,15 @@ class Monitor:
     def _add(self, host: Host, data) -> None:
         m = from_probe("live", data)
         now = time.time()
+        temp = degrees(data)
         busy = cpu_busy(host, m) if m.cpu_percent is None else min(max(m.cpu_percent / 100, 0.0), 1.0)
         card = max(m.gpus, key=lambda g: g.util or 0, default=None)
         with self.lock:
             self.last[host.alias], self.seen[host.alias] = m, now
+            self.temps[host.alias] = temp, data.get("temp_sure") is True
             self.errors.pop(host.alias, None)
             self.points[host.alias].append((round(now, 2), round(busy, 3), round(min(max(1 - m.mem_available / m.mem_total, 0.0), 1.0), 3),
-                                            card and card.util))
+                                            card and card.util, temp and round(temp / 100, 3)))
 
     def snapshot(self) -> dict:
         """Everything the page shows."""
@@ -137,7 +139,8 @@ class Monitor:
                 card = max(m.gpus, key=lambda g: g.util or 0, default=None)
                 row |= {"cores": m.cores, "memory_gb": round(m.mem_total / 2**30, 1), "score": round(score_host(self.cfg, host, m, gpu=False), 2),
                         "memory_used_gb": round((m.mem_total - m.mem_available) / 2**30, 1),
-                        "gpu": card and {"name": card.name, "total_gb": card.total_mb and round(card.total_mb / 1024, 1),
+                        "temp_sure": self.temps[name][1],
+                        "gpu": card and {"name": card.name, "temp": card.temp, "total_gb": card.total_mb and round(card.total_mb / 1024, 1),
                                          "used_gb": None if card.free_mb is None or not card.total_mb else round((card.total_mb - card.free_mb) / 1024, 1)}}
             rows.append(row)
         ready = all(r["online"] or r["error"] for r in rows)

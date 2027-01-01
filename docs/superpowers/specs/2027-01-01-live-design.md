@@ -26,4 +26,6 @@ machine over the last 60 readings. Below: the statistics, which pick up new runs
 - The other side stops by itself when the connection closes, or when it hears nothing for a minute.
 - Each run is saved with the id of the Claude Code or Codex session that started it. Claude Code titles are looked up for the
   page only, and not saved.
+- Temperature is for information only and never changes the choice. It is marked "may not be real" unless it surely is the
+  processor's own sensor, which only Linux tells. macOS gives it to administrators only, so nothing is shown there.
 - A machine that does not answer is tried again every 5 seconds and shown as offline meanwhile.

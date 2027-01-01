@@ -72,6 +72,34 @@ def test_a_broken_machine_is_shown_and_tried_again(monitor):
     assert host(m, "local")["online"] and m.snapshot()["next"] == "local"
 
 
+def test_temperature(config):
+    m = live.Monitor(config(a={}, b={}, c={}))
+    data = {"cores": 4, "cpu_percent": 5, "mem_total": 8, "mem_available": 4, "gpus": [{"name": "G", "util": 1, "temp": 51.0}]}
+    m._add(m.cfg.local, {**data, "temp": 69.0, "temp_sure": False})
+    m._add(m.cfg.hosts[1], {**data, "temp": 55, "temp_sure": True})
+    m._add(m.cfg.hosts[2], {**data, "temp": float("nan"), "temp_sure": "yes"})  # untrusted
+    m._add(m.cfg.hosts[3], data)
+    got = m.snapshot()["hosts"]
+    assert [(h["points"][0][4], h["temp_sure"]) for h in got] == [(0.69, False), (0.55, True), (None, False), (None, False)]
+    assert got[0]["gpu"]["temp"] == 51
+
+
+def test_linux_temperature_prefers_the_processor(tmp_path):
+    def write(path, text):
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text)
+
+    assert probe._linux_temperature(str(tmp_path)) is None
+    write("thermal/thermal_zone0/temp", "20000\n")
+    write("thermal/thermal_zone1/temp", "broken")
+    assert probe._linux_temperature(str(tmp_path)) == (20, False)
+    write("hwmon/hwmon0/name", "nvme\n")
+    write("hwmon/hwmon0/temp1_input", "90000\n")
+    write("hwmon/hwmon1/name", "k10temp\n")
+    write("hwmon/hwmon1/temp1_input", "61500\n")
+    assert probe._linux_temperature(str(tmp_path)) == (61.5, True)
+
+
 def test_silence_counts_as_offline(monitor):
     m = monitor()
     wait_for(lambda: host(m, "local")["online"], 30)

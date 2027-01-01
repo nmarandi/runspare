@@ -21,7 +21,7 @@ background:radial-gradient(circle at 20% 55%,#232a38,#14171e 62%);transition:box
 .gauge .big{fill:#fff;font-size:50px;font-weight:300;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .lanes{display:grid;gap:10px;transition:opacity .4s}
 .lane div{display:flex;justify-content:space-between;gap:12px;font-size:13px}
-.lane span{color:var(--soft)}.lane b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.lane span{color:var(--soft)}.lane small{font-size:12px;font-style:italic;margin-left:4px}.lane b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
 canvas{display:block;width:100%;height:44px;border-bottom:1px solid #2b303a}
 .foot{margin-top:12px;font-size:13px}
 .history{margin-top:64px}.history>h2{font-size:26px;letter-spacing:-.02em;margin-bottom:16px}
@@ -56,6 +56,7 @@ function shape(tag, parent, attributes) {
 }
 const color = i => i < 8 ? `var(--m${i})` : "#8a8a8a";
 const percent = x => x == null ? "-" : Math.round(x * 100) + "%";
+const degrees = x => x == null ? "-" : Math.round(x * 100) + " °C";  // the charts go from 0 to 100 °C
 
 function card(host) {
   const box = make("div", document.getElementById("machines"), "", "machine");
@@ -69,13 +70,13 @@ function card(host) {
   const big = shape("text", svg, {y: 12, class: "big"});
   shape("text", svg, {y: 32}).textContent = "processor";
   const lanes = make("div", box, "", "lanes");
-  const list = ["Processor", "Memory", "Graphics card"].map((name, i) => {
+  const list = ["Processor", "Memory", "Graphics card", "Temperature"].map((name, i) => {
     const lane = make("div", lanes, "", "lane"), line = make("div", lane);
-    make("span", line, name);
+    const title = make("span", line, name), note = make("small", title);
     const value = make("b", line), canvas = make("canvas", lane);
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", `${name} of ${host.name} over time`);
-    const one = {lane, value, canvas, column: i + 1, pointer: null, label: ""};
+    const one = {lane, value, note, canvas, column: i + 1, pointer: null, label: ""};
     canvas.addEventListener("pointermove", e => { one.pointer = e.offsetX; if (calm.matches) draw(); });
     canvas.addEventListener("pointerleave", () => { one.pointer = null; if (calm.matches) draw(); });
     return one;
@@ -107,7 +108,10 @@ function update(data) {
     const gpu = host.gpu, hasCard = host.points.some(p => p[3] != null);
     c.lanes[0].label = last ? percent(last[1]) : "-";
     c.lanes[1].label = last ? `${percent(last[2])}, ${host.memory_used_gb} of ${host.memory_gb} GB` : "-";
-    c.lanes[2].label = last && gpu ? percent(last[3]) + (gpu.used_gb != null ? `, ${gpu.used_gb} of ${gpu.total_gb} GB` : "") : "-";
+    c.lanes[2].label = last && gpu ? percent(last[3]) + (gpu.used_gb != null ? `, ${gpu.used_gb} of ${gpu.total_gb} GB` : "") + (gpu.temp != null ? `, ${Math.round(gpu.temp)} °C` : "") : "-";
+    c.lanes[3].label = last ? degrees(last[4]) : "-";
+    c.lanes[3].note.textContent = host.online && !host.temp_sure ? " may not be real" : "";
+    c.lanes[3].lane.hidden = !host.points.some(p => p[4] != null);
     c.lanes[2].lane.hidden = !hasCard;
     c.rings[2].forEach(segment => segment.style.display = hasCard ? "" : "none");
   }
@@ -133,7 +137,7 @@ function draw() {
     g.clearRect(0, 0, width, height);
     g.fillStyle = "rgba(255,255,255,.06)";
     for (const level of [0, .5]) g.fillRect(0, Math.round(level * height), width, 1);
-    const places = c.points.filter(p => p[lane.column] != null).map(p => [width - (now - p[0]) / windowSeconds * width, 3 + (1 - p[lane.column]) * (height - 4), p]);
+    const places = c.points.filter(p => p[lane.column] != null).map(p => [width - (now - p[0]) / windowSeconds * width, 3 + (1 - Math.min(1, Math.max(0, p[lane.column]))) * (height - 4), p]);
     // A gap means the machine was offline, so start a new line after it.
     const lines = [];
     places.forEach((p, i) => {
@@ -169,7 +173,7 @@ function draw() {
         g.arc(near[0], near[1], 4, 0, 7);
         g.fillStyle = "#fff";
         g.fill();
-        lane.value.textContent = `${percent(near[2][lane.column])}, ${Math.max(0, Math.round(Date.now() / 1000 + clockGap - near[2][0]))} seconds ago`;
+        lane.value.textContent = `${(lane.column === 4 ? degrees : percent)(near[2][lane.column])}, ${Math.max(0, Math.round(Date.now() / 1000 + clockGap - near[2][0]))} seconds ago`;
       }
     }
   }

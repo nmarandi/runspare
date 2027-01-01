@@ -27,6 +27,7 @@ class Gpu:
     free_mb: float | None
     used: float | None  # 0 to 1
     util: float | None  # 0 to 1
+    temp: float | None = None  # degrees Celsius
 
 
 @dataclass(frozen=True)
@@ -128,10 +129,15 @@ def glances(host: Host, gpu: bool) -> Metrics:
                     {"percent": _number(cpu, "total")}, mem, gpus)
 
 
+def degrees(data) -> float | None:
+    value = _number(data, "temp")
+    return value if value is not None and -50 <= value <= 150 else None
+
+
 def _gpu(card) -> Gpu:
     total, free = _number(card, "total_mb"), _number(card, "free_mb")
     used = min(max(1 - free / total, 0.0), 1.0) if total and free is not None else None
-    return Gpu(str(card.get("name")), total, free, used, _fraction(_number(card, "util")))
+    return Gpu(str(card.get("name")), total, free, used, _fraction(_number(card, "util")), degrees(card))
 
 
 def from_probe(source: str, data) -> Metrics:
