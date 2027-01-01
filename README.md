@@ -19,7 +19,7 @@ machines: they only need SSH and Python 3.9 or newer.
 You need Python 3.11 or newer here, and SSH keys that already work for the other machines ([how](docs/setup.md)).
 
 ```sh
-pipx install git+https://github.com/OWNER/ai-agent-load-balancer
+pipx install git+https://github.com/nmarandi/ai-agent-load-balancer
 smart-run init
 smart-run doctor
 smart-run --dry-run hostname
