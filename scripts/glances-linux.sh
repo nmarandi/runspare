@@ -1,15 +1,15 @@
 #!/bin/sh
-# Run Glances 5 as a systemd user service for smart-run.
+# Run Glances 5 as a systemd user service for runspare.
 #   scripts/glances-linux.sh install ADDRESS [PORT]
 #   scripts/glances-linux.sh uninstall
 # ADDRESS is this machine's own LAN or Tailscale address, or 127.0.0.1 on a machine that only launches commands.
 set -eu
-unit="$HOME/.config/systemd/user/smart-run-glances.service"
-conf="$HOME/.config/smart-run/glances.conf"
+unit="$HOME/.config/systemd/user/runspare-glances.service"
+conf="$HOME/.config/runspare/glances.conf"
 
 case "${1:-}" in
 uninstall)
-    systemctl --user disable --now smart-run-glances.service || true
+    systemctl --user disable --now runspare-glances.service || true
     rm -f "$unit" "$conf"
     systemctl --user daemon-reload
     echo "Removed. Glances itself is still installed."
@@ -40,7 +40,7 @@ grep -q '^password=pbkdf2_' "$conf" || [ "$address" = 127.0.0.1 ] || { rm -f "$c
 
 cat > "$unit" <<UNIT
 [Unit]
-Description=Glances for smart-run
+Description=Glances for runspare
 
 [Service]
 ExecStart="$glances" -s --disable-webui -C "$conf"
@@ -52,8 +52,8 @@ RestartSec=10
 WantedBy=default.target
 UNIT
 systemctl --user daemon-reload
-systemctl --user enable smart-run-glances.service
-systemctl --user restart smart-run-glances.service
+systemctl --user enable runspare-glances.service
+systemctl --user restart runspare-glances.service
 
 echo "Running on $address:$port. To start it at boot without logging in:"
 echo "  sudo loginctl enable-linger $(id -un)"

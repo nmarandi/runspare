@@ -1,7 +1,7 @@
 import pytest
 
-from smart_run.metrics import Gpu, Metrics
-from smart_run.scoring import choose, decision_line, score_host
+from runspare.metrics import Gpu, Metrics
+from runspare.scoring import choose, decision_line, score_host
 
 
 def m(busy=0.0, **kw):

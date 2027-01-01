@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ai-agent-load-balancer"
+name = "runspare"
 version = "0.1.0"
 description = "Run heavy commands on the freest of your machines. Works with any AI coding agent."
 readme = "README.md"
@@ -15,10 +15,10 @@ dependencies = ["mcp>=2.4,<3"]
 dev = ["pytest>=8", "pytest-xdist>=3"]
 
 [project.scripts]
-smart-run = "smart_run.cli:entry"
+runspare = "runspare.cli:entry"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/smart_run"]
+packages = ["src/runspare"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

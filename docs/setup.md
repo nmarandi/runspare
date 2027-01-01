@@ -39,7 +39,7 @@
    ssh me@192.168.1.20
    ```
 
-`smart-run` never accepts a new host key by itself and never asks for a password.
+`runspare` never accepts a new host key by itself and never asks for a password.
 
 A short name in `~/.ssh/config` is handy, and `hosts.json` can use it:
 
@@ -83,15 +83,15 @@ firewall command that lets in only the launcher. Run that command yourself. `uni
 On the launcher, save the password in a file only you can read, and add Glances to that host in `hosts.json`:
 
 ```json
-"glances": {"url": "http://192.168.1.20:61208", "password_file": "~/.smart-run/desktop.pass"}
+"glances": {"url": "http://192.168.1.20:61208", "password_file": "~/.runspare/desktop.pass"}
 ```
 
 The password crosses your network unencrypted, so do not reuse one. Tailscale encrypts it.
 
-Check it with `smart-run doctor`.
+Check it with `runspare doctor`.
 
 **Glances' own MCP server** (`--enable-mcp`, at `/mcp` and `/mcp/sse`) is only useful for asking an agent to look into a
-machine's load by hand. `smart-run` does not use it, and every question to it costs tokens.
+machine's load by hand. `runspare` does not use it, and every question to it costs tokens.
 
 ## Syncthing
 
@@ -100,28 +100,28 @@ sent when a command starts.
 
 1. Share the project's parent folder between the machines in Syncthing.
 2. Save [examples/stignore](../examples/stignore) as `.stignore` in it, on every machine.
-3. Tell `smart-run` where the copy is, in that host's entry:
+3. Tell `runspare` where the copy is, in that host's entry:
 
    ```json
    "sync": "syncthing", "synced_roots": {"/Users/me/code": "D:\\code"}
    ```
 
-A command can start before Syncthing has delivered your last edit, so `smart-run` warns each time. Files the command
+A command can start before Syncthing has delivered your last edit, so `runspare` warns each time. Files the command
 creates are synced back by Syncthing. The setup step is skipped in this mode.
 
 ## Check it
 
 ```sh
-smart-run doctor
-smart-run --dry-run hostname
-smart-run --host desktop hostname
+runspare doctor
+runspare --dry-run hostname
+runspare --host desktop hostname
 ```
 
 **Offline fallback.** Nothing needs unplugging. This config has one host that cannot exist:
 
 ```sh
 echo '{"version":1,"hosts":[{"alias":"local","local":true,"os":"linux","shells":{"bash":"bash"}},{"alias":"gone","ssh":"nobody@192.0.2.1","os":"linux"}]}' > /tmp/offline.json
-SMART_RUN_CONFIG=/tmp/offline.json smart-run hostname
+RUNSPARE_CONFIG=/tmp/offline.json runspare hostname
 ```
 
 It should print `gone=n/a -> LOCAL` and this machine's name. On Windows, run it in Git Bash and use your `local` entry
@@ -130,12 +130,12 @@ from `hosts.json`.
 **Bringing files back:**
 
 ```sh
-smart-run --host desktop --pull made.txt -c "echo hello > made.txt"
+runspare --host desktop --pull made.txt -c "echo hello > made.txt"
 cat made.txt
 ```
 
 **MCP:** ask your agent to "call get_hosts_status", or run:
 
 ```sh
-npx @modelcontextprotocol/inspector smart-run mcp
+npx @modelcontextprotocol/inspector runspare mcp
 ```

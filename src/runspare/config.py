@@ -1,4 +1,4 @@
-"""Load and validate hosts.json and .smart-run.json."""
+"""Load and validate hosts.json and .runspare.json."""
 
 import json
 import os
@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 OSES = ("windows", "macos", "linux")
 SHELLS = ("bash", "sh", "zsh", "powershell")
 SYNC_MODES = ("auto", "builtin", "rsync", "syncthing", "git", "none")
-PROJECT_FILE = ".smart-run.json"
+PROJECT_FILE = ".runspare.json"
 
 ALIAS = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
 SSH_TARGET = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+\\-]*(@[A-Za-z0-9_][A-Za-z0-9_.:-]*)?")
@@ -79,7 +79,7 @@ class Project:
 
 
 def state_dir() -> Path:
-    return Path.home() / ".smart-run"
+    return Path.home() / ".runspare"
 
 
 class _Reader:
@@ -166,7 +166,7 @@ def _host(data, where):
     glances = r.take("glances", dict)
     host = Host(
         alias=alias, os=system, ssh=ssh, local=local, python=python, shells=shells,
-        workspace_root=r.take("workspace_root", str, "~/.smart-run/workspaces"),
+        workspace_root=r.take("workspace_root", str, "~/.runspare/workspaces"),
         tags=frozenset(r.strings("tags")) | {system},
         path_prepend=r.strings("path_prepend"),
         sync=r.choice("sync", SYNC_MODES, "auto"),
@@ -208,13 +208,13 @@ def _read_json(path):
 
 
 def config_path() -> Path:
-    return Path(os.environ.get("SMART_RUN_CONFIG") or state_dir() / "hosts.json").expanduser()
+    return Path(os.environ.get("RUNSPARE_CONFIG") or state_dir() / "hosts.json").expanduser()
 
 
 def load_config(path: Path | None = None) -> Config:
     path = path or config_path()
     if not path.exists():
-        raise ConfigError(f"{path} does not exist; create it with: smart-run init")
+        raise ConfigError(f"{path} does not exist; create it with: runspare init")
     return parse_config(_read_json(path))
 
 

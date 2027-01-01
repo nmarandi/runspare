@@ -5,10 +5,10 @@ import time
 
 import pytest
 
-from smart_run import runner, session
-from smart_run.runner import FileLock, RunnerError, check_rel, safe_join
-from smart_run.session import BOOTSTRAP, Cancelled, ConnectionLost, StartFailure, run_remote
-from smart_run.shells import join_words
+from runspare import runner, session
+from runspare.runner import FileLock, RunnerError, check_rel, safe_join
+from runspare.session import BOOTSTRAP, Cancelled, ConnectionLost, StartFailure, run_remote
+from runspare.shells import join_words
 
 from test_shells import SHELLS
 

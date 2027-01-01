@@ -1,5 +1,5 @@
 <#
-Run Glances 5 as a hidden scheduled task for smart-run. It starts at boot.
+Run Glances 5 as a hidden scheduled task for runspare. It starts at boot.
 Use an administrator PowerShell:
   .\scripts\glances-windows.ps1 install ADDRESS [PORT]
   .\scripts\glances-windows.ps1 uninstall
@@ -7,8 +7,8 @@ ADDRESS is this machine's own LAN or Tailscale address, or 127.0.0.1 on a machin
 #>
 param([string]$Action, [string]$Address, [int]$Port = 61208)
 $ErrorActionPreference = 'Stop'
-$task = 'smart-run Glances'
-$folder = Join-Path $HOME '.smart-run'
+$task = 'runspare Glances'
+$folder = Join-Path $HOME '.runspare'
 $conf = Join-Path $folder 'glances.conf'
 
 if ($Action -notin 'install', 'uninstall') { Get-Help $PSCommandPath; exit 2 }

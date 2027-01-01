@@ -1,4 +1,4 @@
-"""The smart-run command."""
+"""The runspare command."""
 
 import argparse
 import json
@@ -13,9 +13,9 @@ from .config import SHELLS, SYNC_MODES, ConfigError, load_config
 from .dispatch import Request, hosts_status, run
 from .session import Cancelled
 
-USAGE = """smart-run [options] [--] COMMAND ARGS...
-       smart-run [options] -c "SHELL STRING"
-       smart-run init | doctor | status | trust | mcp"""
+USAGE = """runspare [options] [--] COMMAND ARGS...
+       runspare [options] -c "SHELL STRING"
+       runspare init | doctor | status | trust | mcp"""
 ABOUT = """Run a command on the freest of your machines.
 
   init     set up your machines        status   show how busy each one is
@@ -25,7 +25,7 @@ ABOUT = """Run a command on the freest of your machines.
 
 class _Parser(argparse.ArgumentParser):
     def error(self, message):
-        self.exit(125, f"[smart-run] {message}\nusage: {USAGE}\n")
+        self.exit(125, f"[runspare] {message}\nusage: {USAGE}\n")
 
 
 def _seconds(text):
@@ -37,7 +37,7 @@ def _seconds(text):
 
 def parse(argv: list[str]):
     """Return (options, words). Options end at the first word that is not one."""
-    p = _Parser(prog="smart-run", usage=USAGE, description=ABOUT, allow_abbrev=False,
+    p = _Parser(prog="runspare", usage=USAGE, description=ABOUT, allow_abbrev=False,
                 formatter_class=argparse.RawDescriptionHelpFormatter)
     valued = ["-c"]
 
@@ -79,7 +79,7 @@ def parse_env(items) -> dict:
 
 def say(text: str) -> None:
     for line in text.splitlines():
-        print(f"[smart-run] {line}", file=sys.stderr, flush=True)
+        print(f"[runspare] {line}", file=sys.stderr, flush=True)
 
 
 def run_command(argv: list[str]) -> int:
@@ -169,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
 
             return serve()
         if argv and argv[0] in ("init", "doctor", "status", "trust", "mcp"):
-            raise ConfigError(f"smart-run {argv[0]} takes no arguments; to run a program with that name use: smart-run -- {argv[0]} ...")
+            raise ConfigError(f"runspare {argv[0]} takes no arguments; to run a program with that name use: runspare -- {argv[0]} ...")
         return run_command(argv)
     except ConfigError as e:
         say(f"error: {e}")

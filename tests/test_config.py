@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from smart_run.config import ConfigError, check_command, load_config, load_project, parse_config
+from runspare.config import ConfigError, check_command, load_config, load_project, parse_config
 
 GOOD = {
     "version": 1,
@@ -17,10 +17,10 @@ GOOD = {
          "glances": {"url": "http://127.0.0.1:61208"}},
         {"alias": "desktop", "ssh": "me@192.168.1.20", "os": "windows", "python": "python",
          "shells": {"bash": "C:\\Program Files\\Git\\bin\\bash.exe"},
-         "workspace_root": "~/.smart-run/workspaces", "tags": ["docker"], "path_prepend": [],
+         "workspace_root": "~/.runspare/workspaces", "tags": ["docker"], "path_prepend": [],
          "sync": "auto", "synced_roots": {"/Users/me/code": "D:\\code"},
          "glances": {"url": "http://192.168.1.20:61208", "username": "glances",
-                     "password_file": "~/.smart-run/desktop.pass"}},
+                     "password_file": "~/.runspare/desktop.pass"}},
     ],
 }
 
@@ -105,10 +105,10 @@ def test_deny_beats_allow():
 
 
 def test_load_config(tmp_path, monkeypatch):
-    with pytest.raises(ConfigError, match="smart-run init"):
+    with pytest.raises(ConfigError, match="runspare init"):
         load_config()
     path = tmp_path / "h.json"
-    monkeypatch.setenv("SMART_RUN_CONFIG", str(path))
+    monkeypatch.setenv("RUNSPARE_CONFIG", str(path))
     path.write_text("{oops")
     with pytest.raises(ConfigError, match="h.json"):
         load_config()
@@ -118,7 +118,7 @@ def test_load_config(tmp_path, monkeypatch):
 
 def test_project_file(tmp_path):
     assert load_project(tmp_path).sync is None
-    file = tmp_path / ".smart-run.json"
+    file = tmp_path / ".runspare.json"
     file.write_text(json.dumps({"sync": "git", "setup": "npm ci", "setup_inputs": ["package-lock.json"], "needs": ["node"]}))
     project = load_project(tmp_path)
     assert (project.sync, project.setup, project.needs) == ("git", "npm ci", ("node",))
@@ -126,6 +126,6 @@ def test_project_file(tmp_path):
 
 @pytest.mark.parametrize("extra", [{"hosts": []}, {"env": {"A": "b"}}, {"deny": []}, {"sync": "x"}, {"pull": "dist"}, {"setup": ["a"]}])
 def test_project_file_cannot_overreach(tmp_path, extra):
-    (tmp_path / ".smart-run.json").write_text(json.dumps(extra))
+    (tmp_path / ".runspare.json").write_text(json.dumps(extra))
     with pytest.raises(ConfigError):
         load_project(tmp_path)

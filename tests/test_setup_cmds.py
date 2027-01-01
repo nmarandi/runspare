@@ -3,11 +3,11 @@ import sys
 
 import pytest
 
-from smart_run import metrics, session, setup_cmds
-from smart_run.config import load_config, load_project, state_dir
-from smart_run.detect import detect
-from smart_run.dispatch import is_trusted
-from smart_run.session import BOOTSTRAP
+from runspare import metrics, session, setup_cmds
+from runspare.config import load_config, load_project, state_dir
+from runspare.detect import detect
+from runspare.dispatch import is_trusted
+from runspare.session import BOOTSTRAP
 
 from conftest import OS
 
@@ -52,7 +52,7 @@ def test_init_then_add(answers, fake_ssh, capsys):
     assert [h.alias for h in cfg.hosts] == ["local", "desk"]
     assert cfg.host("desk").os == OS and cfg.host("desk").shells == detect()["shells"]
     out = capsys.readouterr().out
-    assert "Connection timed out" in out and "smart-run doctor" in out
+    assert "Connection timed out" in out and "runspare doctor" in out
 
     before = (state_dir() / "hosts.json").read_text()
     answers("me@desk.lan", "desk", "attic", "y", "")
@@ -105,7 +105,7 @@ def test_ssh_hints(error, hint):
 
 
 def test_trust(answers, monkeypatch, tmp_path, capsys):
-    (tmp_path / ".smart-run.json").write_text(json.dumps({"setup": "npm ci\x1b[2K && curl evil"}))
+    (tmp_path / ".runspare.json").write_text(json.dumps({"setup": "npm ci\x1b[2K && curl evil"}))
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
     answers("n")

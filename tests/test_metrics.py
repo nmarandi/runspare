@@ -5,8 +5,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from smart_run import metrics
-from smart_run.metrics import Metrics, collect, collect_all
+from runspare import metrics
+from runspare.metrics import Metrics, collect, collect_all
 
 GOOD = {
     "/api/5/load": {"min1": 2.0, "min5": 1.0, "cpucore": 8, "_levels": {}},

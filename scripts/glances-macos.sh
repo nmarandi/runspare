@@ -1,12 +1,12 @@
 #!/bin/sh
-# Run Glances 5 as a launchd agent for smart-run. It starts when you log in.
+# Run Glances 5 as a launchd agent for runspare. It starts when you log in.
 #   scripts/glances-macos.sh install ADDRESS [PORT]
 #   scripts/glances-macos.sh uninstall
 # ADDRESS is this machine's own LAN or Tailscale address, or 127.0.0.1 on a machine that only launches commands.
 set -eu
-label=smart-run.glances
+label=runspare.glances
 plist="$HOME/Library/LaunchAgents/$label.plist"
-conf="$HOME/.config/smart-run/glances.conf"
+conf="$HOME/.config/runspare/glances.conf"
 
 case "${1:-}" in
 uninstall)

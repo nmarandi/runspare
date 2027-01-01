@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from smart_run.cli import parse
+from runspare.cli import parse
 
 from conftest import OS
 from test_shells import SHELLS
@@ -16,15 +16,15 @@ PY = sys.executable
 @pytest.fixture
 def cli(home, tmp_path):
     """Run the real command in a new process, with only a local host."""
-    (home / ".smart-run").mkdir(exist_ok=True)
+    (home / ".runspare").mkdir(exist_ok=True)
     config = {"version": 1, "deny": ["forbidden"], "hosts": [{"alias": "local", "local": True, "os": OS, "shells": SHELLS}]}
-    (home / ".smart-run" / "hosts.json").write_text(json.dumps(config))
+    (home / ".runspare" / "hosts.json").write_text(json.dumps(config))
     work = tmp_path / "w"
     work.mkdir()
 
     def go(*args, **kw):
         env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
-        return subprocess.run([PY, "-m", "smart_run.cli", *args], cwd=work, env=env, capture_output=True, timeout=60, **kw)
+        return subprocess.run([PY, "-m", "runspare.cli", *args], cwd=work, env=env, capture_output=True, timeout=60, **kw)
 
     go.work = work
     return go
@@ -48,12 +48,12 @@ def test_bad_usage(args):
 def test_streams_and_exit_code(cli):
     got = cli(PY, "-c", "import sys;sys.stdout.buffer.write(b'\\xff\\x00\\r\\n');sys.stderr.write('oops');sys.exit(7)")
     assert (got.returncode, got.stdout) == (7, b"\xff\x00\r\n")
-    assert b"oops" in got.stderr and b"[smart-run] local=" in got.stderr
+    assert b"oops" in got.stderr and b"[runspare] local=" in got.stderr
 
 
 def test_failures_use_125_and_say_why(cli):
     got = cli("forbidden")
-    assert got.returncode == 125 and b"[smart-run]" in got.stderr and b"deny rule" in got.stderr and not got.stdout
+    assert got.returncode == 125 and b"[runspare]" in got.stderr and b"deny rule" in got.stderr and not got.stdout
     got = cli("--host", "x@y", "ls")
     assert got.returncode == 125 and b"unknown host" in got.stderr
     got = cli("--needs", "tpu", "ls")
@@ -90,14 +90,14 @@ def test_subcommand_names_only_count_first(cli):
 def test_closed_output_ends_the_run(cli):
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
     code = "while 1: print('x' * 1000)"
-    p = subprocess.Popen([PY, "-m", "smart_run.cli", PY, "-c", code], cwd=cli.work, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen([PY, "-m", "runspare.cli", PY, "-c", code], cwd=cli.work, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     p.stdout.read(10)
     p.stdout.close()
     assert p.wait(30) != 0
 
 
 def test_trust_needs_a_terminal(cli):
-    (cli.work / ".smart-run.json").write_text(json.dumps({"setup": "npm ci"}))
+    (cli.work / ".runspare.json").write_text(json.dumps({"setup": "npm ci"}))
     got = cli("trust", input=b"y\n")
     assert got.returncode == 125 and b"npm ci" in got.stdout and b"terminal" in got.stderr
 

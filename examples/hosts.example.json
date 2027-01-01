@@ -21,12 +21,12 @@
       "python": "python",
       "shells": {"bash": "C:\\Program Files\\Git\\bin\\bash.exe", "powershell": "powershell"},
       "tags": ["docker", "cuda"],
-      "workspace_root": "~/.smart-run/workspaces",
+      "workspace_root": "~/.runspare/workspaces",
       "sync": "auto",
       "glances": {
         "url": "http://192.168.1.20:61208",
         "username": "glances",
-        "password_file": "~/.smart-run/desktop.pass"
+        "password_file": "~/.runspare/desktop.pass"
       }
     },
     {

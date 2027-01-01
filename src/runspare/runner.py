@@ -170,7 +170,7 @@ def shell_argv(name, path, command):
         return [path, "-NoProfile", "-NonInteractive", "-Command", command + end], {}
     if WINDOWS:
         # Git Bash re-reads quotes and wildcards in its own command line, so the command goes around it.
-        return [path, "-c", '__c=$SMART_RUN_COMMAND; unset SMART_RUN_COMMAND; eval "$__c"'], {"SMART_RUN_COMMAND": command}
+        return [path, "-c", '__c=$RUNSPARE_COMMAND; unset RUNSPARE_COMMAND; eval "$__c"'], {"RUNSPARE_COMMAND": command}
     return [path, "-c", command], {}
 
 

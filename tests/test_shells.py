@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from smart_run.config import ConfigError
-from smart_run.runner import run_process, shell_argv
-from smart_run.shells import first_program, join_words
+from runspare.config import ConfigError
+from runspare.runner import run_process, shell_argv
+from runspare.shells import first_program, join_words
 
 
 def find_shells():
@@ -62,7 +62,7 @@ def test_exit_codes(shell):
 
 @pytest.mark.parametrize("shell", [s for s in SHELLS if s != "powershell"])
 def test_shell_strings_keep_their_meaning(shell):
-    code, out, _ = run(shell, "x='a  b'; echo \"$x\" | cat && false || echo \"c:\\\\d $((1+1))\"; echo ${SMART_RUN_COMMAND-unset}")
+    code, out, _ = run(shell, "x='a  b'; echo \"$x\" | cat && false || echo \"c:\\\\d $((1+1))\"; echo ${RUNSPARE_COMMAND-unset}")
     assert (code, out) == (0, b"a  b\nc:\\d 2\nunset\n")
 
 

@@ -1,7 +1,7 @@
 {
   "mcpServers": {
-    "smart-run": {
-      "command": "smart-run",
+    "runspare": {
+      "command": "runspare",
       "args": ["mcp"]
     }
   }

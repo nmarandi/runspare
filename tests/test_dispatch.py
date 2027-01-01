@@ -6,11 +6,11 @@ import threading
 
 import pytest
 
-from smart_run import dispatch, session
-from smart_run.config import ConfigError, load_project, state_dir
-from smart_run.dispatch import Request, run, trust
-from smart_run.metrics import Metrics
-from smart_run.session import BOOTSTRAP, Cancelled, ConnectionLost
+from runspare import dispatch, session
+from runspare.config import ConfigError, load_project, state_dir
+from runspare.dispatch import Request, run, trust
+from runspare.metrics import Metrics
+from runspare.session import BOOTSTRAP, Cancelled, ConnectionLost
 
 from conftest import OS
 from test_runner import grandchild, still_growing, wait_for
@@ -28,7 +28,7 @@ def setup(config, tmp_path, monkeypatch):
     """Local is busy; hosts a and b are idle and use the real runner as a local process."""
     root = tmp_path / "proj"
     root.mkdir()
-    (root / ".smart-run.json").write_text("{}")
+    (root / ".runspare.json").write_text("{}")
     (root / "a.txt").write_text("one")
 
     class Setup:
@@ -39,7 +39,7 @@ def setup(config, tmp_path, monkeypatch):
         out = {"stdout": b"", "stderr": b""}
 
         def project(self, **settings):
-            (root / ".smart-run.json").write_text(json.dumps(settings))
+            (root / ".runspare.json").write_text(json.dumps(settings))
 
         def remote(self, host="a"):
             (found,) = [p for p in (tmp_path / host).glob("*/*") if p.is_dir()]
@@ -206,7 +206,7 @@ def test_setup_runs_when_needed(setup):
     (setup.root / "lock").write_text("1")
     setup.project(setup=line, setup_inputs=["lock"])
     got = setup()
-    assert got.host == "local" and "smart-run trust" in got.reasons["a"]
+    assert got.host == "local" and "runspare trust" in got.reasons["a"]
     trust(setup.root, load_project(setup.root))
 
     def count():
@@ -357,7 +357,7 @@ def test_dry_run_changes_nothing_and_hides_values(setup, home):
     text = json.dumps(got.plan)
     assert "s3cret" not in text and "TOKEN" in text
     assert got.plan["files"] == 2 and got.plan["request"]["pull"] == ["dist"]
-    assert not (home / ".smart-run").exists() and not (setup.root.parent / "a").exists()
+    assert not (home / ".runspare").exists() and not (setup.root.parent / "a").exists()
     assert setup.out["stdout"] == b""
 
 
@@ -386,7 +386,7 @@ shift; exec sh -c "$*"
     monkeypatch.setenv("PATH", f"{tools}:{os.environ['PATH']}")
     root = tmp_path / "proj"
     root.mkdir()
-    (root / ".smart-run.json").write_text("{}")
+    (root / ".runspare.json").write_text("{}")
     for name in ("with space", "-dash", "new\nline", "*", "$(x)"):
         (root / name).write_text(name)
     (root / "tool").write_text("#!/bin/sh\necho ran")

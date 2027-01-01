@@ -153,7 +153,7 @@ class Puller:
         except (OSError, ValueError):
             last = {}
         backup = state_dir() / "backups" / f"{time.strftime('%Y-%m-%d_%H-%M-%S')}_{os.getpid()}_{threading.get_ident()}"
-        temp = self.root / f".smart-run-{os.getpid()}-{threading.get_ident()}.tmp"
+        temp = self.root / f".runspare-{os.getpid()}-{threading.get_ident()}.tmp"
 
         def place(i, temp):
             if i not in asked:
@@ -241,7 +241,7 @@ class _Run:
 
     def untrusted(self, host: Host) -> str | None:
         if self.project.setup and self.mode(host) not in ("syncthing", "none") and not is_trusted(self.root, self.project):
-            return "this project's setup step is not approved yet; run: smart-run trust"
+            return "this project's setup step is not approved yet; run: runspare trust"
         return None
 
     def go(self) -> Result:

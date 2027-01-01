@@ -1,14 +1,14 @@
-# ai-agent-load-balancer
+# runspare
 
 Run heavy commands on whichever of your machines is freest. Made for AI coding agents such as Claude Code, Claude
 Desktop, Codex and Antigravity, and just as usable by hand.
 
 ```text
-$ smart-run --pull dist -- npm run build
-[smart-run] local=0.42 desktop=0.18 -> REMOTE (desktop)
-[smart-run] sent 3 of 812 files
+$ runspare --pull dist -- npm run build
+[runspare] local=0.42 desktop=0.18 -> REMOTE (desktop)
+[runspare] sent 3 of 812 files
 ...
-[smart-run] pulled 14 files
+[runspare] pulled 14 files
 ```
 
 Code makes the choice, so the agent spends no tokens reading `top`. Nothing of ours has to be installed on the other
@@ -19,10 +19,10 @@ machines: they only need SSH and Python 3.9 or newer.
 You need Python 3.11 or newer here, and SSH keys that already work for the other machines ([how](docs/setup.md)).
 
 ```sh
-pipx install git+https://github.com/nmarandi/ai-agent-load-balancer
-smart-run init
-smart-run doctor
-smart-run --dry-run hostname
+pipx install git+https://github.com/nmarandi/runspare
+runspare init
+runspare doctor
+runspare --dry-run hostname
 ```
 
 Then [connect your agent](docs/agents.md).
@@ -36,7 +36,7 @@ Then [connect your agent](docs/agents.md).
 3. **Copy.** Only changed files are sent. In git projects, files git ignores stay here.
 4. **Run.** Output appears live and the exit code is the command's own.
 5. **Bring back** the files you asked for with `--pull`. A local file that gets replaced is saved first in
-   `~/.smart-run/backups`, and one you edited meanwhile is left alone.
+   `~/.runspare/backups`, and one you edited meanwhile is left alone.
 
 If the other machine is off or fails before the command starts, the next best one is used. Once a command has started,
 it is never started again on its own.
@@ -45,22 +45,22 @@ it is never started again on its own.
 
 | | |
 |---|---|
-| `smart-run [options] [--] COMMAND ARGS...` | run on the best machine |
-| `smart-run [options] -c "a && b"` | the same with shell syntax |
-| `smart-run init` | set up machines, or add more |
-| `smart-run doctor` | check everything and print fixes |
-| `smart-run status` | show load and scores |
-| `smart-run trust` | approve this project's setup step |
-| `smart-run mcp` | start the MCP server |
+| `runspare [options] [--] COMMAND ARGS...` | run on the best machine |
+| `runspare [options] -c "a && b"` | the same with shell syntax |
+| `runspare init` | set up machines, or add more |
+| `runspare doctor` | check everything and print fixes |
+| `runspare status` | show load and scores |
+| `runspare trust` | approve this project's setup step |
+| `runspare mcp` | start the MCP server |
 
 Options: `--host NAME`, `--gpu`, `--needs TAG`, `--pull PATH`, `--sync MODE`, `--shell NAME`, `--timeout SECONDS`,
-`--env NAME[=VALUE]`, `--log FILE`, `--dry-run`. Exit code 124 means the timeout stopped it, 125 that `smart-run` itself
+`--env NAME[=VALUE]`, `--log FILE`, `--dry-run`. Exit code 124 means the timeout stopped it, 125 that `runspare` itself
 failed.
 
 ## Settings
 
-Your machines are in `~/.smart-run/hosts.json` ([example](examples/hosts.example.json)). A project can have its own
-`.smart-run.json` ([example](examples/project.smart-run.json)).
+Your machines are in `~/.runspare/hosts.json` ([example](examples/hosts.example.json)). A project can have its own
+`.runspare.json` ([example](examples/project.runspare.json)).
 
 Folders like `node_modules` are not copied, because they often hold files for one system. Name the install command in
 the project file, and it runs on the other machine the first time and whenever its inputs change:
@@ -69,7 +69,7 @@ the project file, and it runs on the other machine the first time and whenever i
 {"setup": "npm ci", "setup_inputs": ["package-lock.json"]}
 ```
 
-Approve it once with `smart-run trust`. Until then the project only runs locally.
+Approve it once with `runspare trust`. Until then the project only runs locally.
 
 | Sync mode | Use it when |
 |---|---|
@@ -82,11 +82,11 @@ Approve it once with `smart-run trust`. Until then the project only runs locally
 
 - **Your machines only.** Commands run with your full rights there. This is not a sandbox. `allow` and `deny` rules
   prevent accidents, not attacks.
-- Your project is copied to the other machines, without files git ignores. Copies stay in `~/.smart-run/workspaces`
+- Your project is copied to the other machines, without files git ignores. Copies stay in `~/.runspare/workspaces`
   there; delete them whenever you like.
 - Local environment variables are not copied. Use `--env`.
 - A lost connection, or a laptop asleep for over 2 minutes, stops the command.
-- On Linux and macOS, killing `smart-run` itself with `kill -9` leaves a command it runs on this machine running.
+- On Linux and macOS, killing `runspare` itself with `kill -9` leaves a command it runs on this machine running.
 - The score measures how busy a machine is, not how fast. Several commands started at the same instant may pick the
   same machine.
 - An edit that changes neither a file's size nor its modification time is not noticed.

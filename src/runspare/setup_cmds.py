@@ -155,7 +155,7 @@ def init() -> int:
     temp = path.with_name(path.name + ".new")
     temp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     os.replace(temp, path)
-    print(f"\nSaved {path}\nNext: smart-run doctor")
+    print(f"\nSaved {path}\nNext: runspare doctor")
     return 0
 
 

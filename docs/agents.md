@@ -1,6 +1,6 @@
 # Connect your agent
 
-Every agent can use the `smart-run` command as it is. The MCP server gives the same thing as tools:
+Every agent can use the `runspare` command as it is. The MCP server gives the same thing as tools:
 
 - `get_hosts_status`: load and score of each machine
 - `run_on_best_host`: choose, run, and return output and exit code
@@ -13,14 +13,14 @@ which commands to send.
 stopped or keep running, depending on the agent. While it runs, asking for the same command again is refused. The
 examples allow one hour; `run_on_best_host` itself stops after 600 seconds unless `timeout` says otherwise.
 
-If an app cannot find `smart-run`, use its full path, which `which smart-run` or `where smart-run` prints.
+If an app cannot find `runspare`, use its full path, which `which runspare` or `where runspare` prints.
 
 ## Claude Code
 
 For all your projects:
 
 ```sh
-claude mcp add --transport stdio --scope user smart-run -- smart-run mcp
+claude mcp add --transport stdio --scope user runspare -- runspare mcp
 ```
 
 For one project, save [this](../examples/claude-code.mcp.json) as `.mcp.json` in it. `timeout` is in milliseconds.
@@ -40,7 +40,7 @@ Code is the safer choice for long commands.
 ## Codex
 
 ```sh
-codex mcp add smart-run -- smart-run mcp
+codex mcp add runspare -- runspare mcp
 ```
 
 Then raise the limit in `~/.codex/config.toml`, because Codex stops waiting after **60 seconds** by default

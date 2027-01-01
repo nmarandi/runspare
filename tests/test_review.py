@@ -11,12 +11,12 @@ import time
 
 import pytest
 
-from smart_run import dispatch, files, session
-from smart_run.config import Project
-from smart_run.dispatch import Request, run
-from smart_run.files import list_files
-from smart_run.runner import run_process
-from smart_run.session import StartFailure
+from runspare import dispatch, files, session
+from runspare.config import Project
+from runspare.dispatch import Request, run
+from runspare.files import list_files
+from runspare.runner import run_process
+from runspare.session import StartFailure
 
 from conftest import OS
 from test_cli import cli  # noqa: F401
@@ -63,10 +63,10 @@ def test_ignored_files_stay_when_the_project_is_part_of_a_repository(tmp_path):
     (tmp_path / "pkg" / "dist").mkdir(parents=True)
     git(tmp_path, "init", "-q")
     (tmp_path / ".gitignore").write_text(".env\ndist/\n")
-    for name in (".env", "dist/o.js", "main.js", ".smart-run.json"):
+    for name in (".env", "dist/o.js", "main.js", ".runspare.json"):
         (tmp_path / "pkg" / name).write_text("{}")
     got, warnings = list_files(tmp_path / "pkg", Project(), OS)
-    assert sorted(e.path for e in got) == [".smart-run.json", "main.js"]
+    assert sorted(e.path for e in got) == [".runspare.json", "main.js"]
     assert any(".env" in w for w in warnings)
 
 
@@ -125,7 +125,7 @@ def test_garbage_from_the_other_side(setup, monkeypatch):
 
 def test_unexpected_errors_are_not_mistaken_for_the_command(cli):
     got = cli("--log", "no/such/folder/x", PY, "-c", "1")
-    assert got.returncode == 125 and b"Traceback" not in got.stderr and b"[smart-run] error" in got.stderr
+    assert got.returncode == 125 and b"Traceback" not in got.stderr and b"[runspare] error" in got.stderr
 
 
 def test_log_is_kept_when_nothing_ran(cli):
@@ -153,7 +153,7 @@ def test_signals_stop_the_command(cli, ask, tmp_path, name, mcp):
         talk.send("tools/call", {"name": "run_on_best_host", "arguments": {"command": command(*grandchild(file)[2:]), "cwd": str(tmp_path), "shell": SHELL}})
     else:
         env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
-        process = subprocess.Popen([PY, "-m", "smart_run.cli", *grandchild(file)], cwd=cli.work, env=env)
+        process = subprocess.Popen([PY, "-m", "runspare.cli", *grandchild(file)], cwd=cli.work, env=env)
     wait_for(file)
     process.send_signal(getattr(signal, name))
     process.wait(20)
@@ -185,8 +185,8 @@ def test_setup_failure_shows_its_output(remote):
 
 
 def test_mcp_keeps_output_after_a_lost_connection(monkeypatch, tmp_path, config):
-    from smart_run import mcp_server
-    from smart_run.dispatch import Result
+    from runspare import mcp_server
+    from runspare.dispatch import Result
 
     def lost(cfg, request, output, message, cancel):
         output("stdout", b"partial")

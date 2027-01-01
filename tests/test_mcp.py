@@ -9,7 +9,7 @@ import anyio
 import pytest
 from mcp import Client, StdioServerParameters
 
-from smart_run.mcp_server import Capture, prune
+from runspare.mcp_server import Capture, prune
 
 from conftest import OS
 from test_runner import grandchild, still_growing, wait_for
@@ -22,9 +22,9 @@ SHELL = next(iter(SHELLS))
 @pytest.fixture
 def ask(home, tmp_path):
     """ask(tool, arguments) talks to the real server over stdio."""
-    (home / ".smart-run").mkdir(exist_ok=True)
+    (home / ".runspare").mkdir(exist_ok=True)
     config = {"version": 1, "hosts": [{"alias": "local", "local": True, "os": OS, "shells": SHELLS}]}
-    (home / ".smart-run" / "hosts.json").write_text(json.dumps(config))
+    (home / ".runspare" / "hosts.json").write_text(json.dumps(config))
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
 
     def go(tool=None, give_up=None, **arguments):
@@ -48,7 +48,7 @@ class Talk:
     """A minimal MCP client, so these tests do not depend on the SDK's own one."""
 
     def __init__(self, env):
-        self.process = subprocess.Popen([PY, "-m", "smart_run.cli", "mcp"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.process = subprocess.Popen([PY, "-m", "runspare.cli", "mcp"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.number = 0
         self.ask("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}})
         self.send("notifications/initialized", notify=True)
@@ -87,7 +87,7 @@ class Talk:
 
 
 def command(code, *args):
-    from smart_run.shells import join_words
+    from runspare.shells import join_words
 
     return join_words([PY, "-c", code, *args], SHELL)
 
@@ -133,7 +133,7 @@ def test_output_is_capped_and_logged(ask, tmp_path):
 def test_cancel_kills_the_command(ask, tmp_path):
     file = tmp_path / "grow"
     words = grandchild(file)
-    from smart_run.shells import join_words
+    from runspare.shells import join_words
 
     assert len(ask("run_on_best_host", give_up=file, command=join_words(words, SHELL), cwd=str(tmp_path), shell=SHELL)) == 3
     assert not still_growing(file)
@@ -142,7 +142,7 @@ def test_cancel_kills_the_command(ask, tmp_path):
 @pytest.mark.skipif(os.name != "nt", reason="on Ubuntu 24.04 the SDK's client 2.4.1 hangs even with a bare SDK server")
 def test_official_client(ask):
     async def talk():
-        async with Client(StdioServerParameters(command=PY, args=["-m", "smart_run.cli", "mcp"], env=ask.env)) as client:
+        async with Client(StdioServerParameters(command=PY, args=["-m", "runspare.cli", "mcp"], env=ask.env)) as client:
             return len((await client.list_tools()).tools), (await client.call_tool("get_hosts_status", {})).is_error
 
     assert anyio.run(talk) == (3, False)

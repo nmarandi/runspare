@@ -1,13 +1,13 @@
-# smart-run: design
+# runspare: design
 
 Status: approved by the owner on 2027-01-01
-Package: `ai-agent-load-balancer`. Command: `smart-run`.
+Package: `runspare`. Command: `runspare`.
 
 "Owner" marks what the project owner decided or specified. "Proposed" marks a call made while writing this, open to correction.
 
 ## 1. Intent
 
-People with several home computers run AI coding agents on one of them. Heavy commands (builds, full test suites, benchmarks, batch scripts, ML and OCR jobs) slow that machine down while the others sit idle. `smart-run` picks the freest machine in code, runs the command there, and returns the result. The agent spends no tokens reading monitor output.
+People with several home computers run AI coding agents on one of them. Heavy commands (builds, full test suites, benchmarks, batch scripts, ML and OCR jobs) slow that machine down while the others sit idle. `runspare` picks the freest machine in code, runs the command there, and returns the result. The agent spends no tokens reading monitor output.
 
 It must work for anyone's mix of machines, not one person's setup (Owner).
 
@@ -46,30 +46,30 @@ The owner approved the picked way, with Syncthing, git and `none` as modes chose
 ## 3. What the user sees
 
 ```text
-pipx install ai-agent-load-balancer
-smart-run init
-smart-run doctor
-smart-run --pull dist/ -- npm run build
-[smart-run] local=0.42 desktop=0.18 -> REMOTE (desktop)
+pipx install runspare
+runspare init
+runspare doctor
+runspare --pull dist/ -- npm run build
+[runspare] local=0.42 desktop=0.18 -> REMOTE (desktop)
 ```
 
 ### Commands
 
 | Command | Does |
 |---|---|
-| `smart-run [options] [--] COMMAND ARGS...` | Runs on the best host |
-| `smart-run [options] -c "SHELL STRING"` | Same, for pipes and `&&` |
-| `smart-run init` | Creates `hosts.json`, or adds hosts to it |
-| `smart-run doctor` | Checks every host and prints a fix for each problem |
-| `smart-run status` | Prints metrics and scores |
-| `smart-run trust` | Shows a project's setup command and approves it (section 10) |
-| `smart-run mcp` | Starts the MCP server on stdio |
+| `runspare [options] [--] COMMAND ARGS...` | Runs on the best host |
+| `runspare [options] -c "SHELL STRING"` | Same, for pipes and `&&` |
+| `runspare init` | Creates `hosts.json`, or adds hosts to it |
+| `runspare doctor` | Checks every host and prints a fix for each problem |
+| `runspare status` | Prints metrics and scores |
+| `runspare trust` | Shows a project's setup command and approves it (section 10) |
+| `runspare mcp` | Starts the MCP server on stdio |
 
 `init`, `doctor`, `status`, `trust` and `mcp` are reserved only as the first argument. Use `--` to run a program with one of those names.
 
-Options: `--host ALIAS`, `--gpu`, `--needs TAG` (repeatable), `--pull PATH` (repeatable), `--sync MODE`, `--shell NAME`, `--timeout SECONDS`, `--env NAME[=VALUE]` (repeatable), `--log FILE`, `--dry-run`. Options end at the first word that is not an option, so `smart-run --dry-run hostname` works.
+Options: `--host ALIAS`, `--gpu`, `--needs TAG` (repeatable), `--pull PATH` (repeatable), `--sync MODE`, `--shell NAME`, `--timeout SECONDS`, `--env NAME[=VALUE]` (repeatable), `--log FILE`, `--dry-run`. Options end at the first word that is not an option, so `runspare --dry-run hostname` works.
 
-The CLI streams output live. Its own messages go to stderr with the prefix `[smart-run]`, so stdout contains only the command's output.
+The CLI streams output live. Its own messages go to stderr with the prefix `[runspare]`, so stdout contains only the command's output.
 
 ### Exit codes
 
@@ -78,8 +78,8 @@ The command's own exit code is passed through. The dispatcher uses 124 for a tim
 ## 4. Structure
 
 ```text
-src/smart_run/
-  config.py      load and validate hosts.json and .smart-run.json
+src/runspare/
+  config.py      load and validate hosts.json and .runspare.json
   metrics.py     Glances client, probe launch, parsing
   probe.py       stdlib-only metrics script, sent to hosts
   scoring.py     pure functions: metrics in, decision out
@@ -103,7 +103,7 @@ Python: 3.11 or newer on the launching machine, 3.9 or newer on other hosts. `ru
 
 ## 5. Configuration
 
-User config is `~/.smart-run/hosts.json`, or the path in `SMART_RUN_CONFIG`.
+User config is `~/.runspare/hosts.json`, or the path in `RUNSPARE_CONFIG`.
 
 ```json
 {
@@ -119,13 +119,13 @@ User config is `~/.smart-run/hosts.json`, or the path in `SMART_RUN_CONFIG`.
     {"alias": "desktop", "ssh": "me@192.168.1.20", "os": "windows",
      "python": "python",
      "shells": {"bash": "C:\\Program Files\\Git\\bin\\bash.exe"},
-     "workspace_root": "~/.smart-run/workspaces",
+     "workspace_root": "~/.runspare/workspaces",
      "tags": ["docker"],
      "path_prepend": [],
      "sync": "auto",
      "synced_roots": {"/Users/me/code": "D:\\code"},
      "glances": {"url": "http://192.168.1.20:61208", "username": "glances",
-                 "password_file": "~/.smart-run/desktop.pass"}}
+                 "password_file": "~/.runspare/desktop.pass"}}
   ]
 }
 ```
@@ -135,7 +135,7 @@ User config is `~/.smart-run/hosts.json`, or the path in `SMART_RUN_CONFIG`.
 - `path_prepend` holds folders put in front of PATH. On macOS and Linux, `init` fills it by asking the user's own interactive login shell for its PATH, so tools from Homebrew or nvm are found. Commands then run in a plain non-login shell, which starts faster. Edit this list after moving tools.
 - Each host also gets its OS name as a tag, so `--needs linux` works.
 
-A project may have `.smart-run.json` at its root, with `sync`, `exclude`, `include`, `pull`, `needs`, `shell`, `setup` and `setup_inputs`. It is repository content and may come from a stranger, so `setup` needs approval (section 10), and the file can never define hosts, environment values, paths on other hosts, or allow and deny rules. Call options override it, and it overrides host defaults.
+A project may have `.runspare.json` at its root, with `sync`, `exclude`, `include`, `pull`, `needs`, `shell`, `setup` and `setup_inputs`. It is repository content and may come from a stranger, so `setup` needs approval (section 10), and the file can never define hosts, environment values, paths on other hosts, or allow and deny rules. Call options override it, and it overrides host defaults.
 
 ## 6. Metrics
 
@@ -187,7 +187,7 @@ Steps:
 
 If the chosen host fails before the command starts, remove it from the list and repeat these steps. The margin still applies, and a local machine that is not eligible is never used.
 
-The decision line is always logged, for example `[smart-run] local=0.42 desktop=0.18 -> REMOTE (desktop)`.
+The decision line is always logged, for example `[runspare] local=0.42 desktop=0.18 -> REMOTE (desktop)`.
 
 **Known limit:** the score measures how busy a host is, not how fast. An idle small machine beats a half-busy large one. Commands launched at the same moment can also pick the same host, because metrics lag.
 
@@ -241,7 +241,7 @@ Local variables are not copied to other hosts, because they often hold secrets. 
 
 ## 10. Sync
 
-**Project root:** the nearest folder at or above the current one that has `.smart-run.json` or `.git`, otherwise the current folder. The command runs in the matching subfolder. Syncing a home folder or a drive root is refused.
+**Project root:** the nearest folder at or above the current one that has `.runspare.json` or `.git`, otherwise the current folder. The command runs in the matching subfolder. Syncing a home folder or a drive root is refused.
 
 **Workspace:** `<workspace_root>/<project name>-<12 hex characters>`. The hash covers a random ID for the launching machine and the full project path, so two projects or two launching machines never share one.
 
@@ -280,7 +280,7 @@ Dependencies such as `node_modules` are not copied, because they often contain f
 ```
 
 - It runs on the remote host after sync, the first time and whenever the command or an input file changes. It counts towards the timeout. It never runs locally.
-- It must be approved once per project with `smart-run trust`, which asks at a terminal, and again if the command changes. Until then only the local machine is eligible, and a warning says why.
+- It must be approved once per project with `runspare trust`, which asks at a terminal, and again if the command changes. Until then only the local machine is eligible, and a warning says why.
 - If it fails, the command has not started, so the normal rules for choosing again apply.
 - It is skipped in `syncthing` and `none` modes, where the remote folder is not ours.
 
@@ -289,7 +289,7 @@ Dependencies such as `node_modules` are not copied, because they often contain f
 - Paths must be relative, inside the project, and not the project root or `.git`.
 - Files are pulled after success and after an ordinary failure, since test reports matter then. They are not pulled after a timeout.
 - Only new or different files are written, each through a temporary file and a rename. Nothing local is deleted.
-- Before replacing a file, the old version is copied to `~/.smart-run/backups/<run>`, unless it is exactly what the last pull wrote. The newest 20 runs are kept.
+- Before replacing a file, the old version is copied to `~/.runspare/backups/<run>`, unless it is exactly what the last pull wrote. The newest 20 runs are kept.
 - A local file changed since the run began is not overwritten. It is reported as a warning.
 - A missing path is a warning.
 - When the command ran locally, pull does nothing.
@@ -318,7 +318,7 @@ Runs on stdio and uses the same dispatcher.
 
 `cwd` must be an existing absolute folder. Results contain `status` (`ok`, `command_failed`, `timeout`, `connection_lost`, `dispatcher_error`, `dry_run`), `host`, `scores`, `reasons`, `exit_code`, `stdout`, `stderr`, `duration_seconds`, `pulled_files`, `warnings` and `log_file`.
 
-Each output stream is capped at 20,000 characters: the first 5,000 and the last 15,000, with a note of how much was cut. Full output goes to `~/.smart-run/logs`, readable only by the user, keeping the newest 50.
+Each output stream is capped at 20,000 characters: the first 5,000 and the last 15,000, with a note of how much was cut. Full output goes to `~/.runspare/logs`, readable only by the user, keeping the newest 50.
 
 The server sends progress every 10 seconds. Agents have their own tool time limits, so each example config shows how to raise it. If the agent cancels the call or closes the server, the run is killed. If it stops waiting without cancelling, the run finishes, its log is kept, and the duplicate check above prevents a second copy. There is no start-now, check-later tool.
 
@@ -340,7 +340,7 @@ Reads live metrics and prints metrics, scores, exclusions, the chosen host, sync
 - `--enable-mcp` in Glances as an optional diagnostic only.
 - Syncthing guide and `.stignore` matching the default excludes.
 - Agent setup for Claude Code (`claude mcp add` and `.mcp.json`), Claude Desktop, Codex and Antigravity. Check each format against current docs when writing it.
-- A short `CLAUDE.md` / `AGENTS.md` rule: send builds, full test suites, benchmarks and batch jobs through `smart-run`; keep quick, interactive, git and editing commands local.
+- A short `CLAUDE.md` / `AGENTS.md` rule: send builds, full test suites, benchmarks and batch jobs through `runspare`; keep quick, interactive, git and editing commands local.
 - Appendix: when to use GNU Parallel, distcc with ccache, Icecream, BuildKit, Ray or Nomad, and how this compares with the SSH MCP projects the owner listed. Check their versions and the CVE claim against sources before publishing.
 
 ## 16. Testing
@@ -358,7 +358,7 @@ Unit tests, on Windows, macOS and Linux in CI:
 
 The runner is also tested as a local subprocess, which covers the protocol without SSH. On Linux, CI runs the full path over SSH to itself.
 
-Smoke tests by hand, with exact commands in the docs: `smart-run --dry-run hostname`, a forced offline fallback, a `--pull` round trip, and one MCP call. These run for real between two Windows PCs before release. The README states which OS pairs have been tested for real.
+Smoke tests by hand, with exact commands in the docs: `runspare --dry-run hostname`, a forced offline fallback, a `--pull` round trip, and one MCP call. These run for real between two Windows PCs before release. The README states which OS pairs have been tested for real.
 
 ## 17. Left to the builder
 

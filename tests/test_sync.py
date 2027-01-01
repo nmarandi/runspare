@@ -5,11 +5,11 @@ import sys
 
 import pytest
 
-from smart_run import files
-from smart_run.config import OSES, ConfigError, Project
-from smart_run.files import find_root, list_files, workspace_name
-from smart_run.runner import RunnerError
-from smart_run.session import StartFailure
+from runspare import files
+from runspare.config import OSES, ConfigError, Project
+from runspare.files import find_root, list_files, workspace_name
+from runspare.runner import RunnerError
+from runspare.session import StartFailure
 
 from conftest import OS
 from test_runner import py, remote  # noqa: F401  (fixture)
@@ -182,7 +182,7 @@ def test_links(project):
 
 def test_find_root(project, tmp_path):
     assert find_root(project / "sub") == project / "sub"
-    (project / ".smart-run.json").write_text("{}")
+    (project / ".runspare.json").write_text("{}")
     assert find_root(project / "sub") == project
 
 

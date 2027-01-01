@@ -25,7 +25,7 @@ Use run_on_best_host for builds, full test suites, benchmarks, batch scripts and
 Run quick, interactive, git and file-editing commands locally instead. After a "connection_lost" result, do not simply run the command again: it may have finished."""
 
 running: set[threading.Event] = set()  # one cancel event per running command
-server = MCPServer("smart-run", instructions=INSTRUCTIONS, log_level="WARNING")
+server = MCPServer("runspare", instructions=INSTRUCTIONS, log_level="WARNING")
 
 
 class Capture:

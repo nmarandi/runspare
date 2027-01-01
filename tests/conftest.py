@@ -2,16 +2,16 @@ import sys
 
 import pytest
 
-from smart_run.config import parse_config
+from runspare.config import parse_config
 
 
 @pytest.fixture(autouse=True)
 def home(tmp_path_factory, monkeypatch):
-    """Keep every test away from the real ~/.smart-run."""
+    """Keep every test away from the real ~/.runspare."""
     path = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(path))
     monkeypatch.setenv("USERPROFILE", str(path))
-    monkeypatch.delenv("SMART_RUN_CONFIG", raising=False)
+    monkeypatch.delenv("RUNSPARE_CONFIG", raising=False)
     return path
 
 
