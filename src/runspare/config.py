@@ -54,6 +54,7 @@ class Config:
     min_free_vram_mb: float
     allow: tuple
     deny: tuple
+    history_runs: int  # how many runs `runspare stats` remembers; 0 saves none
 
     @property
     def local(self) -> Host:
@@ -195,7 +196,10 @@ def parse_config(data) -> Config:
     vram = r.take("min_free_vram_mb", float, 2048)
     if not (0 <= margin <= 1 and vram >= 0):
         raise ConfigError("hosts.json: margin must be from 0 to 1, and min_free_vram_mb must not be negative")
-    config = Config(hosts, margin, cpu, mem, vram, _regexes(r, "allow"), _regexes(r, "deny"))
+    history_runs = r.take("history_runs", int, 10_000)
+    if history_runs < 0:
+        raise ConfigError("hosts.json: history_runs must be 0 (save nothing) or more")
+    config = Config(hosts, margin, cpu, mem, vram, _regexes(r, "allow"), _regexes(r, "deny"), history_runs)
     r.done()
     return config
 

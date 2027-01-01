@@ -15,12 +15,12 @@ from .session import Cancelled
 
 USAGE = """runspare [options] [--] COMMAND ARGS...
        runspare [options] -c "SHELL STRING"
-       runspare init | doctor | status | trust | mcp"""
+       runspare init | doctor | status | stats | trust | mcp"""
 ABOUT = """Run a command on the freest of your machines.
 
   init     set up your machines        status   show how busy each one is
   doctor   check them and show fixes   trust    approve this project's setup step
-  mcp      start the MCP server"""
+  mcp      start the MCP server         stats    show how long runs took, and where"""
 
 
 class _Parser(argparse.ArgumentParser):
@@ -164,11 +164,15 @@ def main(argv: list[str] | None = None) -> int:
                     "doctor": lambda: setup_cmds.doctor(load_config())}[command]()
         if command == "status":
             return show_status()
+        if command == "stats":
+            from .stats import show
+
+            return show()
         if command == "mcp":
             from .mcp_server import serve
 
             return serve()
-        if argv and argv[0] in ("init", "doctor", "status", "trust", "mcp"):
+        if argv and argv[0] in ("init", "doctor", "status", "stats", "trust", "mcp"):
             raise ConfigError(f"runspare {argv[0]} takes no arguments; to run a program with that name use: runspare -- {argv[0]} ...")
         return run_command(argv)
     except ConfigError as e:

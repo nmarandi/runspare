@@ -81,6 +81,7 @@ it is never started again on its own.
 | `runspare init` | set up machines, or add more |
 | `runspare doctor` | check everything and print fixes |
 | `runspare status` | show load and scores |
+| `runspare stats` | show how long tasks took on each machine, as a page and a summary |
 | `runspare trust` | approve this project's setup step |
 | `runspare mcp` | start the MCP server |
 
@@ -108,6 +109,15 @@ Approve it once with `runspare trust`. Until then the project only runs locally.
 | `git` | everything is committed, and the build reads git history |
 | `syncthing` | [Syncthing](https://github.com/nmarandi/runspare/blob/main/docs/setup.md#syncthing) already keeps the project on both machines |
 | `none` | the command needs no project files |
+
+## Statistics
+
+`runspare stats` opens a page with the last 30 days: how long each machine worked and when, which one is faster at each
+task, and the latest runs. It counts commands started through runspare on this computer, by you or by an agent.
+
+The runs are saved in `~/.runspare/history.jsonl` on this computer only. **The command text is saved too**, so a password
+typed into a command ends up there; values passed with `--env` do not. `"history_runs"` in `hosts.json` sets how many runs
+are kept: 10000 unless you change it, and 0 saves none. Delete that file and `stats.html` next to it to forget old runs.
 
 ## Good to know
 

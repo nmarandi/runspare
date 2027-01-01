@@ -160,8 +160,10 @@ class Session:
             self.process.wait()
 
 
-def run_remote(host, request, *, sync, pull, on_output, on_message, cancel) -> Outcome:
-    """Run one command. sync(session, hello) sends files; pull(session, listing) fetches them."""
+def run_remote(host, request, *, sync, pull, on_output, on_message, cancel, on_command=lambda running: None) -> Outcome:
+    """Run one command. sync(session, hello) sends files; pull(session, listing) fetches them.
+
+    on_command(True) is called when the command starts and on_command(False) when it ends."""
     started = False
     outcome = None
     argv = ssh_argv(host)
@@ -186,11 +188,13 @@ def run_remote(host, request, *, sync, pull, on_output, on_message, cancel) -> O
         session.receive("A")
         session.send("G")  # an error here means it never left this machine
         started = True
+        on_command(True)
         while outcome is None:
             kind, data = session.receive("O", "E", "X")
             if kind == "X":
                 end = json.loads(data)
                 outcome = Outcome(end["code"], end["timed_out"])
+                on_command(False)
             else:
                 on_output("stdout" if kind == "O" else "stderr", data)
         if request["pull"] and not outcome.timed_out:

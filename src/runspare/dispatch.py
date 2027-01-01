@@ -11,7 +11,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePath
 
-from . import files
+from . import files, stats
 from .config import Config, ConfigError, Host, Project, check_command, load_project, state_dir
 from .metrics import collect_all
 from .runner import (Busy, FileLock, RunnerError, build_env, check_rel, receive_files, run_process,
@@ -207,6 +207,16 @@ def _pull_paths(root: Path, cwd: Path, asked, project: Project) -> list[str]:
 # --- one run ---
 
 
+def save_run(cfg: Config, row: dict) -> str | None:
+    """Remember a run for `runspare stats`. Returns what went wrong, because that must never fail the run itself."""
+    if cfg.history_runs:
+        try:
+            stats.save(row, cfg.history_runs)
+        except (OSError, Busy) as e:
+            return f"this run is missing from the history: {e}"
+    return None
+
+
 class _Run:
     def __init__(self, cfg: Config, req: Request, on_output, on_message, cancel):
         self.cfg, self.req = cfg, req
@@ -227,6 +237,7 @@ class _Run:
         self.needs = (*req.needs, *self.project.needs)
         self.pull = _pull_paths(self.root, self.cwd, req.pull, self.project)
         self.result = Result()
+        self.started = self.ended = None  # when the command itself ran
 
     def warn(self, text: str) -> None:
         self.result.warnings.append(text)
@@ -244,8 +255,25 @@ class _Run:
             return "this project's setup step is not approved yet; run: runspare trust"
         return None
 
+    def on_command(self, running: bool) -> None:
+        if running:
+            self.started, self.ended = time.monotonic(), None
+        else:
+            self.ended = time.monotonic()
+
+    def save(self, began: float) -> None:
+        if self.started is None or self.result.status in ("dispatcher_error", "dry_run"):
+            return
+        subdir = self.cwd.relative_to(self.root).as_posix()
+        problem = save_run(self.cfg, {
+            "time": round(began), "folder": str(self.cwd), "project": self.root.name + ("" if subdir == "." else f"/{subdir}"),
+            "command": self.command, "host": self.result.host, "status": self.result.status,
+            "total": self.result.duration_seconds, "run": round((self.ended or time.monotonic()) - self.started, 2)})
+        if problem:
+            self.warn(problem)
+
     def go(self) -> Result:
-        start = time.monotonic()
+        start, began = time.monotonic(), time.time()
         lock = None
         try:
             if not self.req.dry_run:
@@ -257,8 +285,12 @@ class _Run:
                 except Busy:
                     return self.fail("this command is already running in this folder")
             return self.on_chosen_host() if self.req.host else self.on_best_host()
+        except (Cancelled, KeyboardInterrupt):
+            self.result.status = "cancelled"
+            raise
         finally:
             self.result.duration_seconds = round(time.monotonic() - start, 2)
+            self.save(began)
             if lock:
                 lock.release()
 
@@ -302,6 +334,7 @@ class _Run:
                 self.warn(f"{host.alias} could not start the command: {e}")
 
     def on_host(self, host: Host) -> Result:
+        self.started = self.ended = None
         code, timed_out = self.locally(host) if host.local else self.remotely(host)
         if self.result.status in ("dry_run", "connection_lost"):
             return self.result
@@ -319,7 +352,8 @@ class _Run:
             return self.dry(host=host.alias, command=self.command, cwd=str(self.cwd), env=sorted(self.req.env))
         try:
             outcome = run_process(argv, self.cwd, {**build_env(host.path_prepend, self.req.env), **extra}, self.req.timeout,
-                                  self.on_output, self.cancel.is_set)
+                                  self.on_output, self.cancel.is_set, lambda tree: self.on_command(True))
+            self.on_command(False)
         except OSError as e:
             raise StartFailure(f"cannot start {argv[0]}: {e}") from None
         if self.cancel.is_set():
@@ -373,7 +407,7 @@ class _Run:
         self.result.pulled_files = puller.pulled
         try:
             outcome = run_remote(host, request, sync=sync, pull=puller, on_output=self.on_output,
-                                 on_message=self.on_message, cancel=self.cancel)
+                                 on_message=self.on_message, cancel=self.cancel, on_command=self.on_command)
         except ConnectionLost as e:
             self.result.status = "connection_lost"
             self.fail(f"lost {host.alias} while the command was running, so it may or may not have finished: {e}")
