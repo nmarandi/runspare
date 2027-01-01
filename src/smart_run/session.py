@@ -19,14 +19,15 @@ HELLO_SECONDS = 30
 BOOTSTRAP = "import sys;b=sys.stdin.buffer;exec(b.read(int(b.readline())))"
 
 
+SSH_OPTIONS = [
+    "-o", "BatchMode=yes", "-o", "ConnectTimeout=2",
+    "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
+    "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes",
+]
+
+
 def ssh_argv(host) -> list[str]:
-    return [
-        shutil.which("ssh") or "ssh", "-T",
-        "-o", "BatchMode=yes", "-o", "ConnectTimeout=2",
-        "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
-        "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes",
-        "--", host.ssh, f'{host.python} -c "{BOOTSTRAP}"',
-    ]
+    return [shutil.which("ssh") or "ssh", "-T", *SSH_OPTIONS, "--", host.ssh, f'{host.python} -c "{BOOTSTRAP}"']
 
 
 def program(source: str) -> bytes:
