@@ -223,7 +223,7 @@ The runner:
 | After it starts | Report the connection as lost. **Never run it again.** | Same |
 | The command itself fails | Return its exit code | Same |
 
-If it is unclear whether the command started, treat it as started.
+The runner waits for a final "go" before starting. From the moment that is sent, the command counts as started.
 
 **Duplicate runs.** The launching machine keeps a lock for each running project folder and command, covering local and remote runs. Asking for the same command again while it runs is refused with "already running". This stops an agent that gave up waiting from starting a second copy. A different command for a busy workspace goes to another host or runs locally.
 
@@ -257,7 +257,7 @@ Default excludes are `.git`, `node_modules`, `build`, `.venv` and `__pycache__`.
 
 | Mode | How |
 |---|---|
-| `builtin` | Local sends the file list (path, size, time, mode). The runner compares it with its disk and asks for what differs. Files arrive as a tar stream. |
+| `builtin` | Local sends the file list (path, size, time, mode). The runner compares it with its disk and asks for what differs. Files arrive in frames on the same connection. |
 | `rsync` | Same file list, sent with `rsync --files-from`, while the session holds the lock. |
 | `syncthing` | No transfer. `synced_roots` gives the remote path. Always warns that the last edits may not have arrived. |
 | `git` | Requires a clean tree, including untracked files. Sends missing commits as a git bundle and checks out that exact commit in a separate workspace. Refuses submodules and LFS. Never changes the local repository. |
@@ -282,13 +282,14 @@ Dependencies such as `node_modules` are not copied, because they often contain f
 - It runs on the remote host after sync, the first time and whenever the command or an input file changes. It counts towards the timeout. It never runs locally.
 - It must be approved once per project with `smart-run trust`, which asks at a terminal, and again if the command changes. Until then only the local machine is eligible, and a warning says why.
 - If it fails, the command has not started, so the normal rules for choosing again apply.
+- It is skipped in `syncthing` and `none` modes, where the remote folder is not ours.
 
 ### Pulling results back
 
 - Paths must be relative, inside the project, and not the project root or `.git`.
 - Files are pulled after success and after an ordinary failure, since test reports matter then. They are not pulled after a timeout.
 - Only new or different files are written, each through a temporary file and a rename. Nothing local is deleted.
-- Before replacing a file, the old version is copied to `~/.smart-run/backups/<run>`, unless it is exactly what was sent or last pulled. The newest 20 runs are kept.
+- Before replacing a file, the old version is copied to `~/.smart-run/backups/<run>`, unless it is exactly what the last pull wrote. The newest 20 runs are kept.
 - A local file changed since the run began is not overwritten. It is reported as a warning.
 - A missing path is a warning.
 - When the command ran locally, pull does nothing.
@@ -349,7 +350,7 @@ Unit tests, on Windows, macOS and Linux in CI:
 - Glances replies: normal, missing fields, wrong types, slow, unauthorized, unreachable
 - Scoring, clamping, margin edges, ties, GPU filtering, tags, offline hosts
 - Quoting and injection: quotes, `;`, `$()`, backticks, `&`, `%VAR%`, newlines, Unicode
-- Hostile config, project files, paths and tar entries
+- Hostile config, project files, paths and file entries
 - Sync: add, change, delete, kept build output, same name with different case
 - Pull conflicts, output cap, exit codes, dry run with no side effects
 - Connection lost before and after start, missed heartbeats, and a repeated request, proving the command never runs twice
