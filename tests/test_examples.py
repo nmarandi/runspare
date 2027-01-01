@@ -30,7 +30,7 @@ def test_stignore_matches_the_default_excludes():
 
 
 def test_links_in_the_docs_exist():
-    for page in [ROOT / "README.md", *(ROOT / "docs").glob("*.md")]:
+    for page in [ROOT / "README.md", *(ROOT / "docs").glob("*.md"), *(ROOT / ".github").glob("*.md")]:
         for target in re.findall(r"\]\(([^)#]+)[^)]*\)", page.read_text(encoding="utf-8")):
             target = target.replace("https://github.com/nmarandi/runspare/blob/main/", "../" if page.parent.name == "docs" else "")
             assert target.startswith("https://") or (page.parent / target).exists(), f"{page.name}: {target}"
