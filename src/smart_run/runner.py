@@ -306,6 +306,8 @@ class Runner:
         self.started = False
 
     def send(self, kind, payload=b""):
+        if self.lost.is_set():
+            threading.Event().wait()  # _watch is ending this process; a killed command must not look finished
         with self.write_lock:
             write_frame(self.stdout, kind, payload)
 
@@ -342,6 +344,7 @@ class Runner:
         while not self.lost.wait(0.5):
             if not self.waiting_for_main and time.monotonic() - self.seen > SILENCE_SECONDS:
                 break
+        self.lost.set()
         if self.tree:
             self.tree.kill()
         os._exit(3)

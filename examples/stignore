@@ -1,0 +1,6 @@
+// Save as .stignore in the synced folder on every machine.
+.git
+node_modules
+build
+.venv
+__pycache__

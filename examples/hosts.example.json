@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "margin": 0.08,
+  "weights": {"cpu": 0.6, "mem": 0.4},
+  "min_free_vram_mb": 2048,
+  "allow": [],
+  "deny": ["rm -rf /"],
+  "hosts": [
+    {
+      "alias": "local",
+      "local": true,
+      "os": "macos",
+      "shells": {"bash": "/bin/bash", "zsh": "/bin/zsh"},
+      "path_prepend": ["/opt/homebrew/bin"],
+      "glances": {"url": "http://127.0.0.1:61208"}
+    },
+    {
+      "alias": "desktop",
+      "ssh": "me@192.168.1.20",
+      "os": "windows",
+      "python": "python",
+      "shells": {"bash": "C:\\Program Files\\Git\\bin\\bash.exe", "powershell": "powershell"},
+      "tags": ["docker", "cuda"],
+      "workspace_root": "~/.smart-run/workspaces",
+      "sync": "auto",
+      "glances": {
+        "url": "http://192.168.1.20:61208",
+        "username": "glances",
+        "password_file": "~/.smart-run/desktop.pass"
+      }
+    },
+    {
+      "alias": "attic",
+      "ssh": "attic",
+      "os": "linux",
+      "python": "python3",
+      "shells": {"bash": "/bin/bash"},
+      "sync": "syncthing",
+      "synced_roots": {"/Users/me/code": "/home/me/code"}
+    }
+  ]
+}

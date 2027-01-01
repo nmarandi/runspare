@@ -22,7 +22,7 @@ def ask(home, tmp_path):
     (home / ".smart-run").mkdir()
     config = {"version": 1, "hosts": [{"alias": "local", "local": True, "os": OS, "shells": SHELLS}]}
     (home / ".smart-run" / "hosts.json").write_text(json.dumps(config))
-    env = {**os.environ, "PYTHONPATH": os.path.join(os.path.dirname(os.path.dirname(__file__)), "src")}
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
     server = StdioServerParameters(command=PY, args=["-m", "smart_run.cli", "mcp"], env=env)
 
     def go(tool=None, give_up=None, **arguments):

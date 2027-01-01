@@ -56,7 +56,7 @@ def setup(config, tmp_path, monkeypatch):
 
     s = Setup()
     s.root, s.calls, s.messages = root, [], []
-    common = {"os": OS, "shells": SHELLS}
+    common = {"os": OS, "shells": SHELLS, "sync": "builtin"}  # rsync cannot reach these pretend hosts
     s.cfg = config(local=common, a={**common, "workspace_root": str(tmp_path / "a")}, b={**common, "workspace_root": str(tmp_path / "b")})
 
     def fake_all(hosts, gpu):
@@ -116,7 +116,7 @@ def test_choosing_again_keeps_the_margin(setup, monkeypatch):
 
 def test_ineligible_local_is_never_used(setup, monkeypatch, config):
     monkeypatch.setattr(session, "ssh_argv", lambda host: [PY, "-c", "import sys;sys.exit('refused')"])
-    extra = {"os": OS, "shells": SHELLS, "tags": ["docker"]}
+    extra = {"os": OS, "shells": SHELLS, "tags": ["docker"], "sync": "builtin"}
     setup.cfg = config(local={"os": OS, "shells": SHELLS}, a=extra, b=extra)
     got = setup("open('ran','w')", needs=("docker",))
     assert (got.status, got.host, got.exit_code) == ("dispatcher_error", None, 125)
@@ -365,3 +365,47 @@ def test_dry_run_local(setup):
     setup.offline = ("a", "b")
     got = setup(dry_run=True)
     assert (got.status, got.host) == ("dry_run", "local") and PY.replace("\\", "") in json.dumps(got.plan).replace("\\", "")
+
+
+# the real SSH and rsync command lines, with a stand-in for ssh
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in is a shell script")
+@pytest.mark.parametrize("mode", ["builtin", "rsync", "auto"])
+def test_real_command_lines(config, tmp_path, monkeypatch, mode):
+    if mode == "rsync" and not shutil.which("rsync"):
+        pytest.skip("rsync is not installed")
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tools / "ssh").write_text("""#!/bin/sh
+while :; do case "$1" in -T|--) shift ;; -o) shift 2 ;; *) break ;; esac; done
+[ "$1" = me@there ] || exit 255
+shift; exec sh -c "$*"
+""")
+    (tools / "ssh").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tools}:{os.environ['PATH']}")
+    root = tmp_path / "proj"
+    root.mkdir()
+    (root / ".smart-run.json").write_text("{}")
+    for name in ("with space", "-dash", "new\nline", "*", "$(x)"):
+        (root / name).write_text(name)
+    (root / "tool").write_text("#!/bin/sh\necho ran")
+    (root / "tool").chmod(0o755)
+    (root / "link").symlink_to("tool")
+    cfg = config(local={"shells": SHELLS}, there={"ssh": "me@there", "shells": SHELLS, "python": PY, "workspace_root": str(tmp_path / "ws")})
+    out, messages = [], []
+
+    def go(command, **options):
+        out.clear()
+        got = run(cfg, Request(cwd=root, command=command, host="there", sync=mode, **options), lambda n, d: out.append(d), messages.append, threading.Event())
+        assert got.status == "ok", (got, out)
+        return b"".join(out)
+
+    assert go("./link; ls -A | wc -l").split() == [b"ran", b"8"]
+    assert messages[-1] == "sent 8 of 8 files"
+    (root / "*").unlink()
+    (root / "-dash").write_text("changed")
+    assert go("cat ./-dash; ls -A | wc -l; echo made > made").split() == [b"changed", b"7"]
+    assert messages[-1] == "sent 1 of 7 files"
+    go("cat made", pull=("made",))
+    assert (root / "made").read_text() == "made\n"

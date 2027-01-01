@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "smart-run": {
+      "command": "smart-run",
+      "args": ["mcp"],
+      "timeoutSeconds": 3600
+    }
+  }
+}

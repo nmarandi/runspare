@@ -1,0 +1,10 @@
+{
+  "sync": "auto",
+  "exclude": ["*.iso", "data/raw"],
+  "include": [".env.test"],
+  "pull": ["test-results"],
+  "needs": ["docker"],
+  "shell": "bash",
+  "setup": "npm ci",
+  "setup_inputs": ["package-lock.json"]
+}

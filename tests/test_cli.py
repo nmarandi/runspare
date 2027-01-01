@@ -23,7 +23,7 @@ def cli(home, tmp_path):
     work.mkdir()
 
     def go(*args, **kw):
-        env = {**os.environ, "PYTHONPATH": os.path.join(os.path.dirname(os.path.dirname(__file__)), "src")}
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
         return subprocess.run([PY, "-m", "smart_run.cli", *args], cwd=work, env=env, capture_output=True, timeout=60, **kw)
 
     go.work = work
@@ -88,7 +88,7 @@ def test_subcommand_names_only_count_first(cli):
 
 
 def test_closed_output_ends_the_run(cli):
-    env = {**os.environ, "PYTHONPATH": os.path.join(os.path.dirname(os.path.dirname(__file__)), "src")}
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
     code = "while 1: print('x' * 1000)"
     p = subprocess.Popen([PY, "-m", "smart_run.cli", PY, "-c", code], cwd=cli.work, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     p.stdout.read(10)
