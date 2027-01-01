@@ -15,7 +15,7 @@ dependencies = ["mcp>=2.4,<3"]
 dev = ["pytest>=8", "pytest-xdist>=3"]
 
 [project.scripts]
-smart-run = "smart_run.cli:main"
+smart-run = "smart_run.cli:entry"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/smart_run"]

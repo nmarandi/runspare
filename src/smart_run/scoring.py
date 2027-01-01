@@ -23,10 +23,13 @@ def _freest(gpus) -> Gpu | None:
     return max(known, key=lambda g: g.free_mb) if known else None
 
 
-def score_host(cfg: Config, host: Host, m: Metrics, gpu: bool) -> float:
+def cpu_busy(host: Host, m: Metrics) -> float:
     use_percent = m.load1 is None or (host.os == "windows" and m.cpu_percent is not None)
-    cpu = _clamp(m.cpu_percent / 100 if use_percent else m.load1 / m.cores)
-    score = cfg.cpu_weight * cpu + cfg.mem_weight * _clamp(1 - m.mem_available / m.mem_total)
+    return _clamp(m.cpu_percent / 100 if use_percent else m.load1 / m.cores)
+
+
+def score_host(cfg: Config, host: Host, m: Metrics, gpu: bool) -> float:
+    score = cfg.cpu_weight * cpu_busy(host, m) + cfg.mem_weight * _clamp(1 - m.mem_available / m.mem_total)
     card = _freest(m.gpus) if gpu else None
     if card:
         known = [x for x in (card.used, card.util) if x is not None]

@@ -8,7 +8,7 @@ import shutil
 import tempfile
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePath
 
 from . import files
@@ -16,7 +16,7 @@ from .config import Config, ConfigError, Host, Project, check_command, load_proj
 from .metrics import collect_all
 from .runner import (Busy, FileLock, RunnerError, build_env, check_rel, receive_files, run_process,
                      safe_join, shell_argv)
-from .scoring import choose, decision_line, why_not
+from .scoring import choose, cpu_busy, decision_line, score_host, why_not
 from .session import SSH_OPTIONS, Cancelled, ConnectionLost, StartFailure, run_remote, ssh_argv
 from .shells import first_program, join_words
 
@@ -407,3 +407,17 @@ class _Run:
 def run(cfg: Config, request: Request, on_output, on_message, cancel: threading.Event) -> Result:
     """Run a command on the best host. Raises ConfigError for bad input and Cancelled after a cancel."""
     return _Run(cfg, request, on_output, on_message, cancel).go()
+
+
+def hosts_status(cfg: Config) -> list[dict]:
+    metrics = collect_all(cfg.hosts, gpu=True)
+    rows = []
+    for host in cfg.hosts:
+        m = metrics[host.alias]
+        row = {"host": host.alias, "online": m.online, "source": m.source, "error": m.error, "tags": sorted(host.tags)}
+        if m.online:
+            row |= {"score": round(score_host(cfg, host, m, gpu=False), 3), "cpu": round(cpu_busy(host, m), 3), "cores": m.cores,
+                    "memory_gb": round(m.mem_total / 2**30, 1), "free_memory_gb": round(m.mem_available / 2**30, 1),
+                    "gpus": [asdict(g) for g in m.gpus]}
+        rows.append(row)
+    return rows
