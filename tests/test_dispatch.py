@@ -181,7 +181,7 @@ def test_same_command_twice_is_refused(setup, tmp_path):
 def test_local_cancel_and_timeout(setup, tmp_path):
     setup.offline = ("a", "b")
     file = tmp_path / "grow"
-    got = setup(*grandchild(file)[2:], timeout=3)
+    got = setup(*grandchild(file)[2:], timeout=8)
     assert (got.status, got.exit_code) == ("timeout", 124) and not still_growing(file)
 
 

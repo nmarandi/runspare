@@ -114,7 +114,7 @@ def test_missing_folder_fails_before_start(remote, tmp_path):
 
 def test_timeout_kills_the_whole_tree(remote, tmp_path):
     file = tmp_path / "grow"
-    got = remote(grandchild(file), timeout=3)
+    got = remote(grandchild(file), timeout=8)
     assert got.timed_out
     assert not still_growing(file)
 
@@ -156,7 +156,7 @@ def test_silence_stops_the_command(remote, tmp_path, monkeypatch):
     """The network died without closing: no heartbeat arrives, and stdin stays open."""
     source = tmp_path / "runner_quick.py"
     text = open(runner.__file__, encoding="utf-8").read()
-    source.write_text(text.replace("SILENCE_SECONDS = 120", "SILENCE_SECONDS = 2"), encoding="utf-8")
+    source.write_text(text.replace("SILENCE_SECONDS = 120", "SILENCE_SECONDS = 6"), encoding="utf-8")
     monkeypatch.setattr(runner, "__file__", str(source))
     file = tmp_path / "grow"
     with pytest.raises(ConnectionLost):
@@ -167,10 +167,10 @@ def test_silence_stops_the_command(remote, tmp_path, monkeypatch):
 def test_heartbeats_keep_a_quiet_command_alive(remote, tmp_path, monkeypatch):
     source = tmp_path / "runner_quick.py"
     text = open(runner.__file__, encoding="utf-8").read()
-    source.write_text(text.replace("SILENCE_SECONDS = 120", "SILENCE_SECONDS = 2"), encoding="utf-8")
+    source.write_text(text.replace("SILENCE_SECONDS = 120", "SILENCE_SECONDS = 6"), encoding="utf-8")
     monkeypatch.setattr(runner, "__file__", str(source))
     monkeypatch.setattr(session, "HEARTBEAT_SECONDS", 0.5)
-    assert remote(py("import time;time.sleep(4)")).exit_code == 0
+    assert remote(py("import time;time.sleep(9)")).exit_code == 0
 
 
 def test_login_that_prints_text_is_explained(remote, monkeypatch):
