@@ -107,6 +107,16 @@ def _ticks():
     return ticks[3] + ticks[4], sum(ticks)
 
 
+def _busy(before):
+    """(new ticks, processor use in percent since the ones before), or None when the numbers never move."""
+    for _ in range(20):  # macOS repeats the same answer for a while
+        after = _ticks()
+        if after[1] > before[1]:
+            return after, min(max(100.0 * (1 - (after[0] - before[0]) / (after[1] - before[1])), 0.0), 100.0)
+        time.sleep(0.1)
+    return before, None
+
+
 def readings(seconds):
     """Measure again and again. cpu_percent is the processor use since the reading before."""
     windows = os.name == "nt"  # measure() already reports it there
@@ -116,10 +126,7 @@ def readings(seconds):
         began = time.monotonic()
         data = measure(True)
         if not windows:
-            after = _ticks()
-            idle, everything = after[0] - before[0], after[1] - before[1]
-            before = after
-            data["cpu_percent"] = min(max(100.0 * (1 - idle / max(everything, 1)), 0.0), 100.0)
+            before, data["cpu_percent"] = _busy(before)
         yield data
         time.sleep(max(seconds - (time.monotonic() - began), 0.1))
 

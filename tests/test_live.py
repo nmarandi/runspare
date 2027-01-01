@@ -113,11 +113,16 @@ def test_the_probe_stops_after_silence():
 @pytest.mark.skipif(os.name == "nt", reason="Windows measures this in its own way")
 def test_processor_ticks_move():
     idle, everything = probe._ticks()
-    end = time.monotonic() + 0.3
-    while time.monotonic() < end:
-        pass
-    later = probe._ticks()
-    assert later[1] > everything >= idle >= 0 and later[0] >= idle
+    wait_for(lambda: probe._ticks()[1] > everything, 10)  # macOS repeats the same answer for a while
+    assert everything >= idle >= 0 and probe._ticks()[0] >= idle
+
+
+def test_an_unchanged_answer_is_not_a_busy_processor(monkeypatch):
+    answers = iter([(100, 200), (100, 200), (175, 300)])
+    monkeypatch.setattr(probe, "_ticks", lambda: next(answers))
+    assert probe._busy((100, 200)) == ((175, 300), 25.0)
+    monkeypatch.setattr(probe, "_ticks", lambda: (0, 0))  # some containers hide the numbers
+    assert probe._busy((0, 0)) == ((0, 0), None)
 
 
 def test_only_the_secret_address_answers(monitor):

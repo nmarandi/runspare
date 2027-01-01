@@ -59,7 +59,7 @@ def test_lost_and_cancelled_runs_keep_their_time(setup, monkeypatch):
     with pytest.raises(Cancelled):
         setup("import time; time.sleep(30)", host="local", cancel=cancel)
     assert [r["status"] for r in rows()] == ["connection_lost", "cancelled"]
-    assert all(0.2 <= r["run"] < 20 for r in rows())
+    assert all(0.1 <= r["run"] < 20 for r in rows())  # Windows may end a sleep slightly early
 
 
 def test_saving_can_be_turned_off(setup, config):
@@ -186,7 +186,7 @@ def test_a_run_knows_its_session(setup, home, monkeypatch):
 def test_sessions_are_added_up(home):
     add(session="s1", agent="Claude Code", time=time.time() - 50)
     add(session="s2", agent="Claude Code", time=time.time() - 40)
-    add(session="s1", agent="Claude Code", host="b", project="web", status="timeout", run=5.0)
+    add(session="s1", agent="Claude Code", time=time.time() - 30, host="b", project="web", status="timeout", run=5.0)
     add(session=7)  # damaged
     last, first, second = stats.summarize(rows(), time.time())["sessions"]
     assert (last["session"], last["runs"]) == ("", 1)
