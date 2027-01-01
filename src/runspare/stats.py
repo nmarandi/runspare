@@ -1,10 +1,9 @@
-"""Remember how long each run took and where, and show it as a page and a summary."""
+"""Remember how long each run took and where, and turn it into a summary and a part of the page."""
 
 import json
 import os
 import sys
 import time
-import webbrowser
 from datetime import datetime, timedelta
 from html import escape
 from pathlib import Path
@@ -157,17 +156,17 @@ LIGHT = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4
 DARK = ("#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263")
 
 
-def _vars(colors) -> str:
+def color_vars(colors) -> str:
     return "".join(f"--m{i}:{c};" for i, c in enumerate(colors))
 
 
 STYLE = f"""
-:root{{color-scheme:light dark;--page:#f9f9f9;--card:#fff;--ink:#191919;--soft:#666;--line:#e7e7e7;--bad:#dc3c3d;--other:#8a8a8a;{_vars(LIGHT)}}}
-@media(prefers-color-scheme:dark){{:root{{--page:#0b0b0b;--card:#191919;--ink:#efefef;--soft:#9c9c9c;--line:#303030;{_vars(DARK)}}}}}
+:root{{color-scheme:light dark;--page:#f9f9f9;--card:#fff;--ink:#191919;--soft:#666;--line:#e7e7e7;--bad:#dc3c3d;--other:#8a8a8a;{color_vars(LIGHT)}}}
+@media(prefers-color-scheme:dark){{:root{{--page:#0b0b0b;--card:#191919;--ink:#efefef;--soft:#9c9c9c;--line:#303030;{color_vars(DARK)}}}}}
 """ + """
 *{box-sizing:border-box;margin:0}
 body{background:var(--page);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
-main{max-width:960px;margin:auto;padding:48px 20px 64px}
+main{max-width:1040px;margin:auto;padding:48px 20px 64px}
 header{margin-bottom:24px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px}
 h1{font-size:20px;font-weight:650;letter-spacing:-.01em}
 h2{font-size:18px;font-weight:650;letter-spacing:-.01em}
@@ -178,7 +177,7 @@ section{margin-top:48px}
 i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);flex:none}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .hero{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:24px 48px;align-items:center;padding:32px;border-radius:20px;color:#efefef;
---soft:#a2a7b0;--line:#2b303a;background:radial-gradient(circle at 24% 50%,#232a38,#14171e 62%);""" + _vars(DARK) + """}
+--soft:#a2a7b0;--line:#2b303a;background:radial-gradient(circle at 24% 50%,#232a38,#14171e 62%);""" + color_vars(DARK) + """}
 .dial{display:block;width:100%;height:auto;overflow:visible}
 .dial circle{fill:none;stroke-width:var(--w)}.dial .track{stroke:#fff;opacity:.07}
 .dial .on{stroke:var(--c);animation:on .5s both}
@@ -266,9 +265,11 @@ def _dial(s: dict, colors: dict) -> str:
             f'<text class="total" y="-8">{duration(s["seconds"])}</text><text y="26">in {DAYS} days</text></svg>')
 
 
-def page(s: dict, now: float) -> str:
-    # A machine keeps its color while others come and go. Past the eighth, machines share gray.
-    colors = {host: f"--c:var(--m{i})" if i < len(LIGHT) else "--c:var(--other)" for i, host in enumerate(s["hosts"])}
+def section(s: dict, place) -> str:
+    """The statistics as HTML. place(host) is the number of the machine's color; past the eighth, machines share gray."""
+    if not s["runs"]:
+        return f"<p>No runs in the last {DAYS} days. Commands started through runspare appear here.</p>"
+    colors = {host: f"--c:var(--m{place(host)})" if place(host) < len(LIGHT) else "--c:var(--other)" for host in s["hosts"]}
 
     def who(host):
         return f'<span class="who" style="{colors[host]}"><i></i>{_text(host)}</span>'
@@ -321,12 +322,7 @@ def page(s: dict, now: float) -> str:
     def more(shown, all_of_them):
         return f", newest {shown} of {all_of_them}" if all_of_them > shown else ""
 
-    return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>runspare statistics</title><style>{STYLE}</style></head><body><main>
-<header><h1>runspare statistics</h1><p>Updated {_when(now)}. Run <code>runspare stats</code> to refresh.</p></header>
-<div class="hero"><div>{_dial(s, colors)}<p class="note">When in the day each machine worked. Brighter is busier.</p></div><div><p class="lead">{lead}</p><ul class="key">{key}</ul>
+    return f"""<div class="hero"><div>{_dial(s, colors)}<p class="note">When in the day each machine worked. Brighter is busier.</p></div><div><p class="lead">{lead}</p><ul class="key">{key}</ul>
 <dl class="facts"><div><dt>Busiest day</dt><dd>{busiest.day} {busiest:%B}, {duration(most)}</dd></div>{win}</dl></div></div>
 <section><h2>Day by day</h2><div class="days"><div class="top">{duration(most)}</div>{days}</div>
 <div class="ends"><span>{first.day} {first:%b}</span><span>{last.day} {last:%b}</span></div></section>
@@ -336,7 +332,6 @@ def page(s: dict, now: float) -> str:
 <section><div class="head"><h2>Latest runs</h2><p>{_count(s["runs"], "run")}, {s["failed"]} failed{more(MAX_LATEST, s["runs"])}</p></div><div class="card wide">
 <table><thead><tr><th scope="col">Started</th><th scope="col">Task</th><th scope="col">Machine</th><th scope="col">Time</th><th scope="col">Result</th></tr></thead>
 <tbody>{latest}</tbody></table></div></section>
-</main></body></html>
 """
 
 
@@ -348,12 +343,12 @@ def _cut(text: str, width: int) -> str:
     return text if len(text) <= width else text[: width - 3] + "..."
 
 
-def _can_open() -> bool:
+def can_open() -> bool:
     """Not for agents and scripts, nor where a text browser would take over the terminal."""
     return sys.stdout.isatty() and (sys.platform in ("win32", "darwin") or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")))
 
 
-def show() -> int:
+def print_summary() -> int:
     now = time.time()
     s = summarize(load(), now)
     if not s["runs"]:
@@ -366,9 +361,4 @@ def show() -> int:
     print(f"\n{'Task':<40} {'Machine':<16} {'Runs':>5} {'Typical':>8} {'Longest':>8} {'Failed':>6}")
     for t in s["tasks"][:10]:
         print(f"{_cut(t['command'], 40):<40} {t['host']:<16} {t['runs']:>5} {duration(t['typical']):>8} {duration(t['longest']):>8} {t['failed']:>6}")
-    path = state_dir() / "stats.html"
-    _replace(path, page(s, now).encode("utf-8", "replace"))
-    print(f"\nFull page: {path}")
-    if _can_open():
-        webbrowser.open(path.as_uri())
     return 0

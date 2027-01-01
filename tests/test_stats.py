@@ -8,11 +8,16 @@ from datetime import datetime
 import pytest
 
 from runspare import dispatch, stats
-from runspare.config import ConfigError, state_dir
+from runspare.config import ConfigError
 from runspare.session import Cancelled, ConnectionLost
 
 from test_cli import cli  # noqa: F401
 from test_dispatch import setup  # noqa: F401
+
+
+def page(summary=None):
+    s = summary or stats.summarize(rows(), time.time())
+    return stats.section(s, s["hosts"].index)
 
 
 def rows():
@@ -109,7 +114,7 @@ def test_machines_keep_their_color_and_days_add_up():
     got = stats.summarize(rows(), time.time())
     assert got["hosts"] == ["old", "a", "b"] and len(got["days"]) == stats.DAYS
     assert got["days"][-1]["hosts"] == {"a": 11.0} and not any(d["hosts"] for d in got["days"][:-1])
-    assert "--c:var(--m1)" in stats.page(got, time.time())
+    assert "--c:var(--m1)" in page(got)
 
 
 def test_the_clock_spreads_a_run_over_midnight():
@@ -122,25 +127,25 @@ def test_the_clock_spreads_a_run_over_midnight():
 def test_faster_needs_enough_runs():
     for _ in range(3):
         add(total=10.0), add(host="local", total=25.0)
-    page = stats.page(stats.summarize(rows(), time.time()), time.time())
-    assert page.count("2.5x faster") == 2  # in the list and as the best win
+    html = page()
+    assert html.count("2.5x faster") == 2  # in the list and as the best win
     add(command="once", total=1.0), add(command="once", host="local", total=9.0)
-    assert stats.page(stats.summarize(rows(), time.time()), time.time()).count("x faster") == 2
+    assert page().count("x faster") == 2
 
 
 @pytest.mark.parametrize("machines", [1, 10])
 def test_the_page_works_for_few_and_many_machines(machines):
     for i in range(machines):
         add(host=f"m{i}", run=0.0, status="cancelled")
-    page = stats.page(stats.summarize(rows(), time.time()), time.time())
-    assert all(f"m{i}</span>" in page for i in range(machines)) and "x faster" not in page
+    html = page()
+    assert all(f"m{i}</span>" in html for i in range(machines)) and "x faster" not in html
 
 
 def test_the_page_shows_commands_as_text_only():
     add(command="echo '<script>alert(1)</script>' && \x1b[31m ls", project="<img src=x>", host="<img>")
-    page = stats.page(stats.summarize(rows(), time.time()), time.time())
-    assert "<script" not in page and "<img" not in page and "\x1b" not in page
-    assert "&lt;script&gt;" in page
+    html = page()
+    assert "<script" not in html and "<img" not in html and "\x1b" not in html
+    assert "&lt;script&gt;" in html
 
 
 @pytest.mark.parametrize("seconds, text", [(0.4, "0.4 s"), (9.96, "10 s"), (59.7, "1m 00s"), (130, "2m 10s"), (17400, "4h 50m")])
@@ -154,4 +159,3 @@ def test_the_command(cli):
     assert cli("-c", "echo hi").returncode == 0
     got = cli("stats")
     assert got.returncode == 0 and b"echo hi" in got.stdout and b"1 run" in got.stdout
-    assert "echo hi" in (state_dir() / "stats.html").read_text(encoding="utf-8")

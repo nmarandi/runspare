@@ -134,6 +134,13 @@ def _gpu(card) -> Gpu:
     return Gpu(str(card.get("name")), total, free, used, _fraction(_number(card, "util")))
 
 
+def from_probe(source: str, data) -> Metrics:
+    """Metrics from what probe.py measured. Raises when a score would be impossible."""
+    return _metrics(source, data, {"percent": _number(data, "cpu_percent")},
+                    {"total": _number(data, "mem_total"), "available": _number(data, "mem_available")},
+                    [_gpu(c) for c in data.get("gpus", [])])
+
+
 def probe(host: Host, gpu: bool) -> Metrics:
     source = "local_probe" if host.local else "ssh_fallback"
     try:
@@ -146,9 +153,7 @@ def probe(host: Host, gpu: bool) -> Metrics:
                 lines = done.stderr.decode("utf-8", "replace").strip().splitlines()
                 raise _Unusable(lines[-1] if lines else f"SSH exit code {done.returncode}")
             data = json.loads(done.stdout)
-        return _metrics(source, data, {"percent": _number(data, "cpu_percent")},
-                        {"total": _number(data, "mem_total"), "available": _number(data, "mem_available")},
-                        [_gpu(c) for c in data.get("gpus", [])])
+        return from_probe(source, data)
     except subprocess.TimeoutExpired:
         return Metrics(False, source, error=f"no answer in {PROBE_SECONDS} seconds")
     except Exception as e:  # a broken host must never stop the others

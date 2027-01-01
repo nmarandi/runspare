@@ -81,7 +81,7 @@ it is never started again on its own.
 | `runspare init` | set up machines, or add more |
 | `runspare doctor` | check everything and print fixes |
 | `runspare status` | show load and scores |
-| `runspare stats` | show how long tasks took on each machine, as a page and a summary |
+| `runspare stats` | watch the live load, and see how long tasks took on each machine |
 | `runspare trust` | approve this project's setup step |
 | `runspare mcp` | start the MCP server |
 
@@ -110,14 +110,19 @@ Approve it once with `runspare trust`. Until then the project only runs locally.
 | `syncthing` | [Syncthing](https://github.com/nmarandi/runspare/blob/main/docs/setup.md#syncthing) already keeps the project on both machines |
 | `none` | the command needs no project files |
 
-## Statistics
+## Live load and statistics
 
-`runspare stats` opens a page with the last 30 days: how long each machine worked and when, which one is faster at each
-task, and the latest runs. It counts commands started through runspare on this computer, by you or by an agent.
+`runspare stats` opens one page that updates itself. At the top you see how busy every machine is right now, with moving
+charts of processor, memory and graphics card, and where the next job would go. Below are the last 30 days: how long each
+machine worked and when, which one is faster at each task, and the latest runs. New runs appear within 10 seconds.
+
+The page works until you press Ctrl+C, and only on this computer. Meanwhile the other machines send a reading every 2
+seconds over one SSH connection each; nothing keeps running there afterwards. Agents and scripts only get the short text
+summary. The statistics count commands started through runspare on this computer, by you or by an agent.
 
 The runs are saved in `~/.runspare/history.jsonl` on this computer only. **The command text is saved too**, so a password
 typed into a command ends up there; values passed with `--env` do not. `"history_runs"` in `hosts.json` sets how many runs
-are kept: 10000 unless you change it, and 0 saves none. Delete that file and `stats.html` next to it to forget old runs.
+are kept: 10000 unless you change it, and 0 saves none. Delete that file to forget old runs.
 
 ## Good to know
 

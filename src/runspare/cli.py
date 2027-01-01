@@ -20,7 +20,7 @@ ABOUT = """Run a command on the freest of your machines.
 
   init     set up your machines        status   show how busy each one is
   doctor   check them and show fixes   trust    approve this project's setup step
-  mcp      start the MCP server         stats    show how long runs took, and where"""
+  mcp      start the MCP server        stats    show live load, and how long runs took"""
 
 
 class _Parser(argparse.ArgumentParser):
@@ -165,9 +165,10 @@ def main(argv: list[str] | None = None) -> int:
         if command == "status":
             return show_status()
         if command == "stats":
-            from .stats import show
+            from . import live, stats
 
-            return show()
+            stats.print_summary()
+            return live.show(load_config()) if stats.can_open() else 0
         if command == "mcp":
             from .mcp_server import serve
 

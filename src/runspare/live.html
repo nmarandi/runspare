@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>runspare</title>
+<style>{{STYLE}}
+header{margin:0}
+.next{font-size:clamp(28px,5vw,44px);font-weight:700;line-height:1.1;letter-spacing:-.03em;margin:28px 0 24px;color:var(--ink);overflow-wrap:anywhere}
+.next i{width:.5em;height:.5em;border-radius:.14em;margin-right:.25em}
+#machines{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px}
+.machine{--soft:#a2a7b0;{{DARK}}display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px 28px;align-content:start;align-items:center;padding:24px;border-radius:20px;color:#efefef;
+background:radial-gradient(circle at 20% 55%,#232a38,#14171e 62%);transition:box-shadow .6s}
+.machine.chosen{box-shadow:0 0 0 2px var(--c)}
+.machine.off .gauge,.machine.off .lanes{opacity:.3}
+.about{grid-column:1/-1}
+.about h2{color:#fff;font-size:20px;display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+.about small{display:block;overflow-wrap:anywhere}
+.badge{font-size:13px;font-weight:600;letter-spacing:0;white-space:nowrap}
+.gauge{display:block;width:100%;height:auto}
+.gauge circle{fill:none;stroke:#fff;stroke-opacity:.08;transition:stroke .4s,stroke-opacity .4s}
+.gauge circle.lit{stroke:var(--c);stroke-opacity:1}
+.gauge text{text-anchor:middle;fill:var(--soft);font-size:17px}
+.gauge .big{fill:#fff;font-size:50px;font-weight:300;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.lanes{display:grid;gap:10px;transition:opacity .4s}
+.lane div{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.lane span{color:var(--soft)}.lane b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+canvas{display:block;width:100%;height:44px;border-bottom:1px solid #2b303a}
+.foot{margin-top:12px;font-size:13px}
+.history{margin-top:64px}.history>h2{font-size:26px;letter-spacing:-.02em;margin-bottom:16px}
+.still *{animation:none!important}
+@media(max-width:480px){.machine{grid-template-columns:1fr;padding:20px}.gauge{max-width:180px;margin:auto}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<header><h1>runspare</h1><p id="state">Connecting to your machines</p></header>
+<p class="next" id="next" aria-live="polite">Measuring</p>
+<div id="machines"></div>
+<p class="foot">Last 3 minutes. Rings from the outside: processor, memory, graphics card. The next job is a plain command; one that needs a GPU or a tag may go elsewhere.</p>
+<div class="history"><h2>Last 30 days</h2><div id="history"></div></div>
+</main><script nonce="{{NONCE}}">
+"use strict";
+const SEGMENTS = 60, DELAY = 2.5, NS = "http://www.w3.org/2000/svg";
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const cards = new Map();
+let windowSeconds = 180, clockGap = 0, stopped = false;
+
+function make(tag, parent, text, kind) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (kind) e.className = kind;
+  parent.append(e);
+  return e;
+}
+function shape(tag, parent, attributes) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
+  parent.append(e);
+  return e;
+}
+const color = i => i < 8 ? `var(--m${i})` : "#8a8a8a";
+const percent = x => x == null ? "-" : Math.round(x * 100) + "%";
+
+function card(host) {
+  const box = make("div", document.getElementById("machines"), "", "machine");
+  box.style.setProperty("--c", color(host.color));
+  const top = make("div", box, "", "about"), title = make("h2", top, host.name);
+  const badge = make("span", title, "", "badge"), about = make("small", top);
+  const svg = shape("svg", box, {viewBox: "-120 -120 240 240", class: "gauge", "aria-hidden": "true"});
+  const rings = [108, 90, 72].map(r => Array.from({length: SEGMENTS}, (_, n) => shape("circle", svg, {
+    r, pathLength: SEGMENTS, "stroke-width": 13, "stroke-dasharray": `.74 ${SEGMENTS}`,
+    transform: `rotate(${n * 360 / SEGMENTS - 90})`})));
+  const big = shape("text", svg, {y: 12, class: "big"});
+  shape("text", svg, {y: 32}).textContent = "processor";
+  const lanes = make("div", box, "", "lanes");
+  const list = ["Processor", "Memory", "Graphics card"].map((name, i) => {
+    const lane = make("div", lanes, "", "lane"), line = make("div", lane);
+    make("span", line, name);
+    const value = make("b", line), canvas = make("canvas", lane);
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", `${name} of ${host.name} over the last 3 minutes`);
+    const one = {lane, value, canvas, column: i + 1, pointer: null, label: ""};
+    canvas.addEventListener("pointermove", e => { one.pointer = e.offsetX; if (calm.matches) draw(); });
+    canvas.addEventListener("pointerleave", () => { one.pointer = null; if (calm.matches) draw(); });
+    return one;
+  });
+  const c = {box, about, badge, rings, big, lanes: list, points: [], ink: getComputedStyle(box).getPropertyValue(host.color < 8 ? `--m${host.color}` : "--soft").trim()};
+  cards.set(host.name, c);
+  return c;
+}
+
+function update(data) {
+  windowSeconds = data.window;
+  clockGap = data.now - Date.now() / 1000;
+  for (const host of data.hosts) {
+    const c = cards.get(host.name) || card(host), last = host.online ? host.points.at(-1) : null;
+    c.points = host.points;
+    c.box.classList.toggle("off", !host.online);
+    c.box.classList.toggle("chosen", host.name === data.next);
+    c.badge.textContent = host.name === data.next ? "Next job goes here" : "";
+    c.about.textContent = host.online ? `${host.cores} cores, ${host.memory_gb} GB memory, score ${host.score.toFixed(2)}`
+      : host.error ? `Offline: ${host.error}. Trying again.` : "Connecting";
+    c.big.textContent = last ? percent(last[1]) : "-";
+    c.rings.forEach((ring, i) => {
+      const lit = last ? Math.round((last[i + 1] || 0) * SEGMENTS) : 0;
+      ring.forEach((segment, n) => segment.classList.toggle("lit", n < lit));
+    });
+    const gpu = host.gpu, hasCard = host.points.some(p => p[3] != null);
+    c.lanes[0].label = last ? percent(last[1]) : "-";
+    c.lanes[1].label = last ? `${percent(last[2])}, ${host.memory_used_gb} of ${host.memory_gb} GB` : "-";
+    c.lanes[2].label = last && gpu ? percent(last[3]) + (gpu.used_gb != null ? `, ${gpu.used_gb} of ${gpu.total_gb} GB` : "") : "-";
+    c.lanes[2].lane.hidden = !hasCard;
+    c.rings[2].forEach(segment => segment.style.display = hasCard ? "" : "none");
+  }
+  const chosen = data.hosts.find(h => h.name === data.next), title = document.getElementById("next");
+  const text = chosen ? `Next job goes to ${chosen.name}` : data.hosts.every(h => h.online || h.error) ? "No machine can take a job" : "Measuring";
+  if (title.dataset.text !== text) {
+    title.dataset.text = text;
+    title.textContent = "";
+    if (chosen) { title.style.setProperty("--c", color(chosen.color)); make("i", title); }
+    title.append(text);
+  }
+}
+
+function draw() {
+  const now = Date.now() / 1000 + clockGap - (calm.matches ? 0 : DELAY);
+  for (const c of cards.values()) for (const lane of c.lanes) {
+    lane.value.textContent = lane.label;
+    const box = lane.canvas, width = box.clientWidth, height = box.clientHeight, scale = devicePixelRatio || 1;
+    if (!width) continue;
+    if (box.width !== Math.round(width * scale)) { box.width = Math.round(width * scale); box.height = Math.round(height * scale); }
+    const g = box.getContext("2d");
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    g.clearRect(0, 0, width, height);
+    g.fillStyle = "rgba(255,255,255,.06)";
+    for (const level of [0, .5]) g.fillRect(0, Math.round(level * height), width, 1);
+    const places = c.points.filter(p => p[lane.column] != null).map(p => [width - (now - p[0]) / windowSeconds * width, 3 + (1 - p[lane.column]) * (height - 4), p]);
+    // A gap means the machine was offline, so start a new line after it.
+    const lines = [];
+    places.forEach((p, i) => {
+      if (!i || p[2][0] - places[i - 1][2][0] > 12) lines.push([]);
+      lines.at(-1).push(p);
+    });
+    const fill = g.createLinearGradient(0, 0, 0, height);
+    fill.addColorStop(0, c.ink + "88");
+    fill.addColorStop(1, c.ink + "0a");
+    for (const line of lines) {
+      const path = new Path2D();
+      line.forEach(([x, y], i) => {
+        if (!i) return path.moveTo(x, y);
+        const [px, py] = line[i - 1], middle = (px + x) / 2;
+        path.bezierCurveTo(middle, py, middle, y, x, y);
+      });
+      const area = new Path2D(path);
+      area.lineTo(line.at(-1)[0], height);
+      area.lineTo(line[0][0], height);
+      g.fillStyle = fill;
+      g.fill(area);
+      g.strokeStyle = c.ink;
+      g.lineWidth = 2;
+      g.lineJoin = "round";
+      g.stroke(path);
+    }
+    if (lane.pointer != null && places.length) {
+      const near = places.reduce((a, b) => Math.abs(b[0] - lane.pointer) < Math.abs(a[0] - lane.pointer) ? b : a);
+      if (Math.abs(near[0] - lane.pointer) < 20) {
+        g.fillStyle = "rgba(255,255,255,.5)";
+        g.fillRect(near[0], 0, 1, height);
+        g.beginPath();
+        g.arc(near[0], near[1], 4, 0, 7);
+        g.fillStyle = "#fff";
+        g.fill();
+        lane.value.textContent = `${percent(near[2][lane.column])}, ${Math.max(0, Math.round(Date.now() / 1000 + clockGap - near[2][0]))} seconds ago`;
+      }
+    }
+  }
+}
+
+async function poll() {
+  const state = document.getElementById("state");
+  try {
+    const answer = await fetch("data", {signal: AbortSignal.timeout(5000)});
+    if (!answer.ok) throw new Error(answer.status);
+    update(await answer.json());
+    stopped = false;
+    state.textContent = "Updates every 2 seconds. Press Ctrl+C in the terminal to stop.";
+  } catch {
+    stopped = true;
+    state.textContent = "Stopped. Run runspare stats again to start a new page.";
+  }
+  if (calm.matches) draw();
+  setTimeout(poll, stopped ? 5000 : 2000);
+}
+let shown = "";
+async function loadHistory() {
+  try {
+    const answer = await fetch("stats", {signal: AbortSignal.timeout(9000)});
+    const text = answer.ok ? await answer.text() : shown, box = document.getElementById("history");
+    // Leave the page alone while nothing is new, or while somebody reads a detail or selects text.
+    if (text !== shown && !box.querySelector(".day:hover, .day:focus") && !String(getSelection())) {
+      if (shown) box.className = "still";
+      box.innerHTML = shown = text;  // made by runspare, with every command escaped
+    }
+  } catch {}
+  setTimeout(loadHistory, 10000);
+}
+function frame() {
+  if (!stopped && !calm.matches) draw();
+  requestAnimationFrame(frame);
+}
+poll();
+loadHistory();
+frame();
+</script></body></html>

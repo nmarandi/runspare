@@ -1,0 +1,143 @@
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+from runspare import live, probe, stats
+from runspare.session import BOOTSTRAP
+
+from conftest import OS
+from test_cli import cli  # noqa: F401
+
+PY = sys._base_executable
+
+
+def wait_for(ready, seconds):
+    end = time.monotonic() + seconds
+    while not ready():
+        assert time.monotonic() < end
+        time.sleep(0.05)
+
+
+@pytest.fixture
+def monitor(config, monkeypatch):
+    """The real probe runs as a local process instead of over SSH. Put a host's own program in .programs."""
+    programs, started = {}, []
+    monkeypatch.setattr(live, "ssh_argv", lambda host: started.append(host.alias) or programs.get(host.alias, [PY, "-c", BOOTSTRAP]))
+    monkeypatch.setattr(live, "RETRY_SECONDS", 0.2)
+    made = []
+
+    def make(**hosts):
+        m = live.Monitor(config(local={"os": OS}, **{name: {"os": OS} for name in hosts}))
+        m.programs, m.started = programs, started
+        programs.update({k: v for k, v in hosts.items() if v})
+        made.append(m)
+        m.start()
+        return m
+
+    yield make
+    for m in made:
+        m.stop()
+
+
+def host(m, name):
+    return next(h for h in m.snapshot()["hosts"] if h["name"] == name)
+
+
+def test_every_machine_sends_readings_over_one_connection(monitor):
+    m = monitor(a=None)
+    wait_for(lambda: all(len(host(m, n)["points"]) >= 2 for n in ("local", "a")), 30)
+    for name in ("local", "a"):
+        got = host(m, name)
+        assert got["online"] and got["cores"] >= 1 and 0 < got["memory_used_gb"] < got["memory_gb"]
+        assert all(0 <= p[1] <= 1 and 0 <= p[2] <= 1 for p in got["points"])
+    assert m.started == ["a"] and m.snapshot()["next"] in ("local", "a")
+    (process,) = m.processes.values()
+    m.stop()
+    assert process.poll() is not None
+
+
+def test_a_broken_machine_is_shown_and_tried_again(monitor):
+    m = monitor(a=[PY, "-c", "import sys; sys.exit('no route')"], b=[PY, "-c", "print('Welcome!')"], c=[PY, "-c", "print('[1]')"])
+    wait_for(lambda: m.started.count("a") >= 3 and host(m, "b")["error"] and host(m, "c")["error"] and host(m, "local")["points"], 30)
+    assert not host(m, "a")["online"] and "no route" in host(m, "a")["error"]
+    assert host(m, "local")["online"] and m.snapshot()["next"] == "local"
+
+
+def test_silence_counts_as_offline(monitor):
+    m = monitor()
+    wait_for(lambda: host(m, "local")["online"], 30)
+    m.stop()
+    m.seen["local"] -= 60
+    assert not host(m, "local")["online"] and "no answer" in host(m, "local")["error"]
+
+
+def test_the_probe_stops_when_the_connection_does():
+    source = live.stream_program()
+    process = subprocess.Popen([PY, "-c", BOOTSTRAP], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    process.stdin.write(source)
+    process.stdin.flush()
+    assert json.loads(process.stdout.readline())["cores"] >= 1
+    process.stdin.close()
+    process.wait(10)
+    process.stdout.close()
+
+
+def test_the_probe_stops_after_silence():
+    code = "import probe, sys; probe.SILENCE_SECONDS = 1; probe.watch(sys.stdin.buffer)"
+    process = subprocess.Popen([PY, "-c", code], cwd=Path(probe.__file__).parent, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+    assert process.wait(20) == 0  # although stdin is still open
+    process.stdin.close()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows measures this in its own way")
+def test_processor_ticks_move():
+    idle, everything = probe._ticks()
+    end = time.monotonic() + 0.3
+    while time.monotonic() < end:
+        pass
+    later = probe._ticks()
+    assert later[1] > everything >= idle >= 0 and later[0] >= idle
+
+
+def test_only_the_secret_address_answers(monitor):
+    m = monitor()
+    wait_for(lambda: host(m, "local")["points"], 30)
+    server, url = live.serve(m)
+    try:
+        assert server.server_address[0] == "127.0.0.1"
+        with urllib.request.urlopen(url) as answer:
+            page, policy = answer.read().decode(), answer.headers["Content-Security-Policy"]
+        assert "default-src 'none'" in policy and "unsafe-inline" not in policy.split("script-src")[1].split(";")[0]
+        assert "runspare" in page and "{{" not in page
+        assert "No runs" in urllib.request.urlopen(url + "stats").read().decode()
+        stats.save({"time": time.time(), "folder": "/p", "project": "p", "command": "make <b>", "host": "new", "status": "ok", "total": 2.0, "run": 1.0}, 10)
+        history = urllib.request.urlopen(url + "stats").read().decode()  # without starting again
+        assert "make &lt;b&gt;" in history and "--c:var(--m1)" in history
+        assert json.loads(urllib.request.urlopen(url + "data").read())["hosts"][0]["name"] == "local"
+        base = url.split("/", 3)
+        for path in ("", "data", "stats", "wrong/", "wrong/data", "wrong/stats"):
+            with pytest.raises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen("/".join(base[:3]) + "/" + path)
+            assert e.value.code == 404
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs Unix signals")
+def test_the_command_runs_until_stopped(cli, home):
+    code = "import webbrowser; webbrowser.open = print; from runspare import live, config; raise SystemExit(live.show(config.load_config()))"
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
+    process = subprocess.Popen([sys.executable, "-c", code], cwd=cli.work, env=env, stdout=subprocess.PIPE)
+    assert "http://127.0.0.1:" in process.stdout.readline().decode() + process.stdout.readline().decode()
+    process.send_signal(signal.SIGTERM)
+    assert process.wait(15) == 0
+    process.stdout.close()

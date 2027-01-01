@@ -7,7 +7,7 @@ short summary. Both cover the last 30 days: totals, time per machine, each task 
 
 **Approaches**
 
-1. *Local page written on demand, plus a terminal summary (chosen).* No server, nothing uploaded. A snapshot.
+1. *Local page written on demand, plus a terminal summary (chosen).* No server, nothing uploaded. A snapshot. Replaced by the live page in 0.3.0.
 2. Terminal table only: smaller, but not the page that was asked for.
 3. Live web page: needs a server running all the time for little benefit.
 
@@ -24,8 +24,7 @@ short summary. Both cover the last 30 days: totals, time per machine, each task 
 - "Typical" is the middle value of the runs that succeeded, because failed ones often stop early.
 - A task is the same command in the same folder.
 - Saving never makes a run fail.
-- The page is plain HTML without scripts, so command text can never run in it.
-
+- Since 0.3.0 this is the lower part of the live page, see the [live design](2027-01-01-live-design.md). No page file is saved.
 - The page opens with a 24-hour clock, one ring per machine, brighter where it was busier. Then a chart per day, bars per
   task and machine, and the latest runs. Each machine keeps one color everywhere.
 - "Faster" is only said when two machines each have three successful runs of a task, and it counts copying.

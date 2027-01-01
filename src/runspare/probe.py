@@ -6,7 +6,10 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
+
+SILENCE_SECONDS = 60
 
 
 def _run(*argv):
@@ -88,6 +91,56 @@ def _gpus():
 def measure(gpu):
     system = _windows if os.name == "nt" else _macos if sys.platform == "darwin" else _linux
     return {"cores": os.cpu_count() or 1, **system(), "gpus": _gpus() if gpu else []}
+
+
+def _ticks():
+    """(idle, all) processor time since the start. Linux and macOS only."""
+    if sys.platform == "darwin":
+        system = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+        system.mach_host_self.restype = ctypes.c_uint
+        ticks, count = (ctypes.c_uint * 4)(), ctypes.c_uint(4)  # user, system, idle, nice
+        if system.host_statistics(ctypes.c_uint(system.mach_host_self()), 3, ticks, ctypes.byref(count)):
+            raise OSError("host_statistics failed")
+        return ticks[2], sum(ticks)
+    with open("/proc/stat") as f:
+        ticks = [int(x) for x in f.readline().split()[1:9]]
+    return ticks[3] + ticks[4], sum(ticks)
+
+
+def readings(seconds=2):
+    """Measure again and again. cpu_percent is the processor use since the reading before."""
+    windows = os.name == "nt"  # measure() already reports it there
+    before = None if windows else _ticks()
+    time.sleep(0 if windows else 0.3)
+    while True:
+        began = time.monotonic()
+        data = measure(True)
+        if not windows:
+            after = _ticks()
+            idle, everything = after[0] - before[0], after[1] - before[1]
+            before = after
+            data["cpu_percent"] = min(max(100.0 * (1 - idle / max(everything, 1)), 0.0), 100.0)
+        yield data
+        time.sleep(max(seconds - (time.monotonic() - began), 0.1))
+
+
+def watch(stdin):
+    """Print readings until stdin closes or stays silent, so nothing is left running here."""
+    heard = [time.monotonic()]
+
+    def listen():
+        while stdin.read1(4096):
+            heard[0] = time.monotonic()
+        os._exit(0)
+
+    threading.Thread(target=listen, daemon=True).start()
+    for data in readings():
+        try:
+            print(json.dumps(data), flush=True)
+        except OSError:
+            os._exit(0)
+        if time.monotonic() - heard[0] > SILENCE_SECONDS:
+            os._exit(0)
 
 
 if __name__ == "__main__":
