@@ -64,7 +64,8 @@ class Session:
         self.detail = ""
         self.write_lock = threading.Lock()
         self.closed = threading.Event()
-        self.process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                        bufsize=2**18)
         self.threads = [threading.Thread(target=t, daemon=True) for t in (self._read, self._read_errors, self._heartbeat)]
         for thread in self.threads:
             thread.start()

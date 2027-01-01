@@ -64,7 +64,8 @@ def write_frame(stream, kind, payload=b""):
     if not isinstance(payload, (bytes, bytearray)):
         payload = json.dumps(payload).encode()
     stream.write(HEADER.pack(kind.encode(), len(payload)) + payload)
-    stream.flush()
+    if kind not in ("f", "d", "e"):  # small files travel together; the closing "z" flushes the rest
+        stream.flush()
 
 
 def check_rel(path, windows):
@@ -83,11 +84,15 @@ def inside(root, path):
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
 
 
-def safe_join(root, rel):
+def safe_join(root, rel, checked=None):
+    """checked is a set of folders already found safe; only share it while no links appear."""
     check_rel(rel, WINDOWS)
     path = Path(root, *rel.split("/"))
-    if not inside(root, path.parent):
-        raise RunnerError(f"path leaves the project through a link: {rel!r}")
+    if checked is None or path.parent not in checked:
+        if not inside(root, path.parent):
+            raise RunnerError(f"path leaves the project through a link: {rel!r}")
+        if checked is not None:
+            checked.add(path.parent)
     return path
 
 
@@ -466,10 +471,10 @@ class Runner:
         names = {e[0] for e in entries}
         for path in [p for p in old if p not in names]:
             self.remove(path)
-        new, wanted = {}, []
+        new, wanted, checked = {}, [], set()
         for i, (path, *source) in enumerate(entries):
             before = old.get(path)
-            disk = self._on_disk(safe_join(self.root, path))
+            disk = self._on_disk(safe_join(self.root, path, checked))
             if before and before[0] == source and before[1] == disk and disk:
                 new[path] = before
             else:
@@ -480,7 +485,7 @@ class Runner:
 
         def place(i, temp):
             path, _, mtime, executable, link = entries[i]
-            target = safe_join(self.root, path)
+            target = safe_join(self.root, path, checked)
             target.parent.mkdir(parents=True, exist_ok=True)
             if link is not None:
                 aim = os.path.normpath(os.path.join(os.path.dirname(path), link))
@@ -488,15 +493,17 @@ class Runner:
                     raise RunnerError(f"link leaves the project: {path!r}")
                 os.unlink(temp)
                 os.symlink(link, temp)
+                checked.clear()
             else:
                 os.chmod(temp, 0o755 if executable else 0o644)
                 os.utime(temp, ns=(mtime, mtime))
             os.replace(temp, target)
 
         receive_files(self.receive, self.base / "incoming", place)
+        checked.clear()
         for i in wanted:
             path = entries[i][0]
-            new[path][1] = self._on_disk(safe_join(self.root, path))
+            new[path][1] = self._on_disk(safe_join(self.root, path, checked))
         self._save("manifest.json", new)
 
     def remove(self, path):
