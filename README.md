@@ -86,6 +86,7 @@ Approve it once with `smart-run trust`. Until then the project only runs locally
   there; delete them whenever you like.
 - Local environment variables are not copied. Use `--env`.
 - A lost connection, or a laptop asleep for over 2 minutes, stops the command.
+- On Linux and macOS, killing `smart-run` itself with `kill -9` leaves a command it runs on this machine running.
 - The score measures how busy a machine is, not how fast. Several commands started at the same instant may pick the
   same machine.
 - An edit that changes neither a file's size nor its modification time is not noticed.

@@ -16,7 +16,7 @@ PY = sys.executable
 @pytest.fixture
 def cli(home, tmp_path):
     """Run the real command in a new process, with only a local host."""
-    (home / ".smart-run").mkdir()
+    (home / ".smart-run").mkdir(exist_ok=True)
     config = {"version": 1, "deny": ["forbidden"], "hosts": [{"alias": "local", "local": True, "os": OS, "shells": SHELLS}]}
     (home / ".smart-run" / "hosts.json").write_text(json.dumps(config))
     work = tmp_path / "w"

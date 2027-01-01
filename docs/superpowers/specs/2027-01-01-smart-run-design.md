@@ -132,7 +132,7 @@ User config is `~/.smart-run/hosts.json`, or the path in `SMART_RUN_CONFIG`.
 
 - Exactly one host is local. `ssh` may be `user@address` or an alias from `~/.ssh/config`.
 - Only `alias`, `os`, and `ssh` or `local` are required. Unknown keys are errors, so typing mistakes show up.
-- `path_prepend` holds folders put in front of PATH. On macOS and Linux, `init` fills it by asking the user's own interactive login shell for its PATH, so tools from Homebrew or nvm are found. Commands then run in a plain non-login shell, which starts faster. Run `init` again after moving tools.
+- `path_prepend` holds folders put in front of PATH. On macOS and Linux, `init` fills it by asking the user's own interactive login shell for its PATH, so tools from Homebrew or nvm are found. Commands then run in a plain non-login shell, which starts faster. Edit this list after moving tools.
 - Each host also gets its OS name as a tag, so `--needs linux` works.
 
 A project may have `.smart-run.json` at its root, with `sync`, `exclude`, `include`, `pull`, `needs`, `shell`, `setup` and `setup_inputs`. It is repository content and may come from a stranger, so `setup` needs approval (section 10), and the file can never define hosts, environment values, paths on other hosts, or allow and deny rules. Call options override it, and it overrides host defaults.
@@ -245,7 +245,7 @@ Local variables are not copied to other hosts, because they often hold secrets. 
 
 **Workspace:** `<workspace_root>/<project name>-<12 hex characters>`. The hash covers a random ID for the launching machine and the full project path, so two projects or two launching machines never share one.
 
-**Files in a git project:** tracked files, plus new files that `.gitignore` does not exclude. Local build output such as `dist/` or `target/` is normally ignored, so it does not overwrite the other machine's.
+**Files in a git project,** including one folder of a larger repository: tracked files, plus new files that `.gitignore` does not exclude. Local build output such as `dist/` or `target/` is normally ignored, so it does not overwrite the other machine's.
 
 **Files elsewhere:** everything except the default excludes.
 
@@ -261,7 +261,7 @@ Default excludes are `.git`, `node_modules`, `build`, `.venv` and `__pycache__`.
 | `rsync` | Same file list, sent with `rsync --files-from`, while the session holds the lock. |
 | `syncthing` | No transfer. `synced_roots` gives the remote path. Always warns that the last edits may not have arrived. |
 | `git` | Requires a clean tree, including untracked files. Sends missing commits as a git bundle and checks out that exact commit in a separate workspace. Refuses submodules and LFS. Never changes the local repository. |
-| `none` | No transfer. Uses `synced_roots` if it matches, otherwise an empty workspace. |
+| `none` | No transfer. Uses `synced_roots` if it matches, otherwise a separate workspace without project files. |
 
 `auto` uses the project's mode, then the host's, then rsync if neither end is native Windows and both have it, then `builtin`.
 
@@ -330,7 +330,7 @@ Reads live metrics and prints metrics, scores, exclusions, the chosen host, sync
 
 `init` detects the local machine, then asks for each host's SSH address and alias. Over SSH it finds the OS, Python, shells, cores, GPU, rsync and Glances, shows the entry, and saves after a yes. An existing file is backed up and added to, never replaced.
 
-`doctor` checks, per host: SSH and host key, Python version, that all 256 byte values survive a round trip, shells, a writable workspace, clock difference over 2 seconds (it confuses build tools), Glances and its version, rsync, and GPU readings. Each failure prints one exact fix.
+`doctor` checks, per host: SSH and host key, Python version, that all 256 byte values survive a round trip, shells, a writable workspace, clock difference over 2 seconds (it confuses build tools), Glances, rsync, and GPU readings. Each failure prints one exact fix.
 
 ## 15. Setup material
 

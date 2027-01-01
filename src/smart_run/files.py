@@ -101,11 +101,16 @@ def list_files(root: Path, project: Project, target_os: str) -> tuple[list[Entry
         raise ConfigError(f"refusing to copy {root}: run this inside a project folder")
     warnings = []
     defaults = [d for d in DEFAULT_EXCLUDES if d == ".git" or d not in project.include]
-    staged = _git(root, "ls-files", "-s", "-z") if (root / ".git").exists() else None
+    staged = None
+    if any((folder / ".git").exists() for folder in (root, *root.parents)):
+        # The project may be one folder of a larger repository. If that repository ignores the whole folder, its
+        # rules say nothing useful about the files inside.
+        if (root / ".git").exists() or _git(root, "check-ignore", "-q", ".") is None:
+            staged = _git(root, "ls-files", "-s", "-z")
+            if staged is None:
+                warnings.append("git could not list this project, so .gitignore is not used")
     git_exe = {}
     if staged is None:
-        if (root / ".git").exists():
-            warnings.append("git could not list this project, so .gitignore is not used")
         found = list(_walk(root, defaults))
     else:
         for line in _names(staged):
@@ -141,8 +146,11 @@ def list_files(root: Path, project: Project, target_os: str) -> tuple[list[Entry
             if os.path.isabs(link) or aim.split(os.sep)[0] == "..":
                 warnings.append(f"link to outside the project not sent: {name}")
                 continue
+        elif stat.S_ISDIR(info.st_mode):
+            warnings.append(f"not sent, because it is a git repository of its own: {name.rstrip('/')}")
+            continue
         elif not stat.S_ISREG(info.st_mode):
-            continue  # submodules, sockets, devices
+            continue  # sockets, devices
         try:
             check_rel(name, target_os == "windows")
         except RunnerError as e:
@@ -183,6 +191,8 @@ def clean_commit(root: Path) -> str:
         raise ConfigError(f"git sync needs a git project with at least one commit: {root}")
     if status.strip():
         raise ConfigError("git sync sends only committed work; commit or stash your changes first")
+    if (_git(root, "rev-parse", "--show-prefix") or b"").strip():
+        raise ConfigError("git sync works on a whole repository, and this project is one folder of a larger one")
     if (root / ".gitmodules").exists():
         raise ConfigError("git sync does not support submodules")
     if _git(root, "grep", "-q", "filter=lfs", "HEAD", "--", ".gitattributes", "**/.gitattributes") is not None:

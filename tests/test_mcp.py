@@ -22,7 +22,7 @@ SHELL = next(iter(SHELLS))
 @pytest.fixture
 def ask(home, tmp_path):
     """ask(tool, arguments) talks to the real server over stdio."""
-    (home / ".smart-run").mkdir()
+    (home / ".smart-run").mkdir(exist_ok=True)
     config = {"version": 1, "hosts": [{"alias": "local", "local": True, "os": OS, "shells": SHELLS}]}
     (home / ".smart-run" / "hosts.json").write_text(json.dumps(config))
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}

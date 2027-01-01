@@ -35,6 +35,8 @@ HEADER = struct.Struct(">cI")
 MAX_FRAME = 128 * 2**20
 CHUNK = 2**18
 SILENCE_SECONDS = 120
+POWERSHELL_KEYWORDS = set("""begin break catch class clean continue data do dynamicparam else elseif end enum exit filter
+finally for foreach from function hidden if in param process return static switch throw trap try until using while""".split())
 RESERVED = re.compile(r"(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?", re.I)
 
 
@@ -254,8 +256,10 @@ def run_process(argv, cwd, env, timeout, on_output, stopped=lambda: False, on_st
     def pump(name, pipe):
         while True:
             data = pipe.read1(65536)
-            if not data or closed.is_set():
+            if not data:
                 return
+            if closed.is_set():
+                continue  # keep the pipe empty, so a background process is not blocked by it
             delivering[name] = True
             try:
                 on_output(name, data)
@@ -281,10 +285,17 @@ def run_process(argv, cwd, env, timeout, on_output, stopped=lambda: False, on_st
                     tree.kill()
                     process.wait(10)
                     break
-        # A background process may keep the pipes open for ever, so stop once they have gone quiet.
+        # A background process may keep the pipes open for ever, so stop once they are quiet for a second,
+        # and after five in any case, unless the output is still on its way to a slow reader.
         ended = time.monotonic()
         for name, thread in pumps.items():
-            while thread.is_alive() and (delivering[name] or time.monotonic() - max(last[name], ended) < 1):
+            while thread.is_alive():
+                now = time.monotonic()
+                if stopped() or (deadline is not None and now >= deadline):
+                    tree.kill()
+                    break
+                if not delivering[name] and (now - max(last[name], ended) >= 1 or now - ended >= 5):
+                    break
                 thread.join(0.05)
     except BaseException:
         tree.kill()
@@ -375,7 +386,7 @@ class Runner:
         if "/" in name + inner:
             raise RunnerError("bad workspace name")
         base = safe_join(os.path.expanduser(request["workspace_root"]), name)
-        base.mkdir(parents=True, exist_ok=True)
+        base.mkdir(mode=0o700, parents=True, exist_ok=True)  # project files are private to this user
         self.base = base
         lock = FileLock(base / "lock")
         root = Path(os.path.expanduser(request["path"])) if request["path"] else safe_join(base, inner)
@@ -433,6 +444,8 @@ class Runner:
         if not program or shutil.which(program, path=self.env.get("PATH")):
             return
         name, path = self.shell
+        if name == "powershell" and program.lower() in POWERSHELL_KEYWORDS:
+            return
         ask = f"$null = Get-Command {program} -ErrorAction Stop" if name == "powershell" else f"command -v {program}"
         argv, extra = shell_argv(name, path, ask)
         if run_process(argv, cwd, {**self.env, **extra}, 20, lambda n, d: None, self.lost.is_set, self.setup_started)[0]:
@@ -502,8 +515,11 @@ class Runner:
         receive_files(self.receive, self.base / "incoming", place)
         checked.clear()
         for i in wanted:
-            path = entries[i][0]
-            new[path][1] = self._on_disk(safe_join(self.root, path, checked))
+            path, size, mtime, _, link = entries[i]
+            disk = self._on_disk(safe_join(self.root, path, checked))
+            # Anything that did not arrive as announced stays unconfirmed, so the next sync sends it again.
+            if disk and (link is not None or (disk[0] == size and abs(disk[1] - mtime) < 2 * 10**9)):
+                new[path][1] = disk
         self._save("manifest.json", new)
 
     def remove(self, path):
@@ -545,10 +561,18 @@ class Runner:
         self._save("setup.json", "")
         self.send("L", f"setup: {command}\n".encode())
         argv, extra = shell_argv(*self.shell, command)
-        code, timed_out = run_process(argv, self.root, {**self.env, **extra}, self.time_left(deadline),
-                                      lambda n, d: self.send("L", d), self.lost.is_set, self.setup_started)
+        recent = [b""]
+
+        def show(name, data):
+            self.send("L", data)
+            recent[0] = (recent[0] + data)[-1000:]
+
+        code, timed_out = run_process(argv, self.root, {**self.env, **extra}, self.time_left(deadline), show,
+                                      self.lost.is_set, self.setup_started)
         if timed_out or code:
-            raise RunnerError("the setup step " + ("timed out" if timed_out else f"failed with exit code {code}"))
+            end = recent[0].decode("utf-8", "replace").strip()
+            raise RunnerError("the setup step " + ("timed out" if timed_out else f"failed with exit code {code}")
+                              + (f"; it printed: {end}" if end else ""))
         self._save("setup.json", key)
 
     def pull(self, wanted_paths):

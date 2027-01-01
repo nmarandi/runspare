@@ -1,6 +1,7 @@
 """The MCP server: three tools over the same dispatcher as the command line."""
 
 import os
+import signal
 import threading
 import time
 from dataclasses import asdict
@@ -23,6 +24,7 @@ INSTRUCTIONS = """Runs heavy commands on the freest of the user's machines.
 Use run_on_best_host for builds, full test suites, benchmarks, batch scripts and ML or OCR jobs. It compares the machines itself, so do not check load first.
 Run quick, interactive, git and file-editing commands locally instead. After a "connection_lost" result, do not simply run the command again: it may have finished."""
 
+running: set[threading.Event] = set()  # one cancel event per running command
 server = MCPServer("smart-run", instructions=INSTRUCTIONS, log_level="WARNING")
 
 
@@ -82,6 +84,7 @@ def _work(cancel: threading.Event, host, command, cwd, require_gpu, pull_paths, 
             log.flush()
             streams[name].add(data)
 
+    running.add(cancel)
     try:
         if not os.path.isabs(cwd) or not os.path.isdir(cwd):
             raise ConfigError(f"cwd must be an absolute path to an existing folder: {cwd!r}")
@@ -98,11 +101,14 @@ def _work(cancel: threading.Event, host, command, cwd, require_gpu, pull_paths, 
     except Exception as e:  # report it instead of ending the server
         result = Result(error=f"{type(e).__name__}: {e}")
     finally:
+        running.discard(cancel)
         if log:
             log.close()
     result.log_file = path and str(path)
     answer = {k: v for k, v in asdict(result).items() if v is not None}
-    return answer if result.plan or result.error else {**answer, **{n: c.text() for n, c in streams.items()}}
+    if result.status in ("dry_run", "dispatcher_error"):
+        return answer
+    return {**answer, **{n: c.text() for n, c in streams.items()}}
 
 
 async def _run(ctx: Context, *args) -> dict[str, Any]:
@@ -166,6 +172,19 @@ async def run_on_host(ctx: Context, host: str, command: str, cwd: str, require_g
     return await _run(ctx, host, command, cwd, require_gpu, pull_paths, sync_mode, timeout, dry_run, needs, shell, env)
 
 
+def _stop():
+    """Kill running commands, then exit. The SDK itself would wait until the client closes stdin."""
+    end = time.monotonic() + 15
+    while running and time.monotonic() < end:
+        for cancel in list(running):
+            cancel.set()
+        time.sleep(0.05)
+    os._exit(130)
+
+
 def serve() -> int:
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda *_: threading.Thread(target=_stop, daemon=True).start())
     server.run("stdio")
     return 0

@@ -217,6 +217,8 @@ def _check_remote(r: _Report, cfg: Config, host: Host) -> None:
             r.ok(f"{name} runs in {host.workspace_root}")
         except Exception as e:
             r.bad(f"{name} at {path}: {e}", f"correct \"shells\" or \"workspace_root\" for {host.alias}; found there: {found['shells']}")
+    if os.name != "nt" and host.os != "windows":
+        r.note("rsync is used for copying" if found["rsync"] and shutil.which("rsync") else "rsync is missing on one side, so our own sync is used")
     if host.sync == "rsync" and not found["rsync"]:
         r.bad("rsync is missing there", "install rsync, or set \"sync\" to \"auto\"")
 

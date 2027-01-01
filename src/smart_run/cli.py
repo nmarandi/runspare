@@ -85,9 +85,23 @@ def say(text: str) -> None:
 def run_command(argv: list[str]) -> int:
     options, words = parse(argv)
     cancel = threading.Event()
-    signal.signal(signal.SIGTERM, lambda *_: cancel.set())
-    log = open(options.log, "wb") if options.log else None
+    for name in ("SIGTERM", "SIGHUP"):  # SIGHUP: the terminal was closed
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda *_: cancel.set())
+    log = None
+    if options.log and not options.dry_run:
+        try:
+            log = open(options.log, "ab")  # emptied only once there is something new to write
+        except OSError as e:
+            raise ConfigError(f"cannot write {options.log}: {e.strerror}") from None
+    log_used = False
     lock = threading.Lock()
+
+    def empty_log():
+        nonlocal log_used
+        if log and not log_used:
+            log.truncate(0)
+            log_used = True
 
     def output(name, data):
         with lock:
@@ -98,6 +112,7 @@ def run_command(argv: list[str]) -> int:
             except OSError:  # whoever read our output has gone, for example `| head`
                 cancel.set()
             if log:
+                empty_log()
                 log.write(data)
 
     request = Request(
@@ -106,6 +121,8 @@ def run_command(argv: list[str]) -> int:
         env=parse_env(options.env), dry_run=options.dry_run)
     try:
         result = run(load_config(), request, output, say, cancel)
+        if result.status != "dispatcher_error":
+            empty_log()
     finally:
         if log:
             log.close()
@@ -160,10 +177,15 @@ def main(argv: list[str] | None = None) -> int:
     except (KeyboardInterrupt, Cancelled, EOFError):
         say("cancelled")
         return 130
+    except Exception as e:  # must never look like the command's own failure
+        say(f"error: {type(e).__name__}: {e}")
+        return 125
 
 
 def entry() -> None:
     code = main()
+    if os.name == "nt" and code >= 2**31:
+        code -= 2**32  # the same 32 bits, in the form Python accepts
     try:
         sys.stdout.flush()
     except OSError:

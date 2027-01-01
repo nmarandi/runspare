@@ -90,6 +90,11 @@ def _write_json(path: Path, value) -> None:
 # --- pulling results back ---
 
 
+def rsync_list(names: list[str]) -> bytes:
+    """rsync skips listed names that start with # or ; as comments, so none may start that way."""
+    return b"\0".join(b"./" + os.fsencode(n) for n in names)
+
+
 def _stat(path: Path):
     try:
         info = os.stat(path)
@@ -141,6 +146,7 @@ class Puller:
             if not same and not self._edited(rel, path):
                 wanted.append(i)
         session.send("W", wanted)
+        asked = set(wanted)
 
         try:
             last = json.loads(self.state_file.read_text(encoding="utf-8"))
@@ -150,6 +156,8 @@ class Puller:
         temp = self.root / f".smart-run-{os.getpid()}-{threading.get_ident()}.tmp"
 
         def place(i, temp):
+            if i not in asked:
+                raise RunnerError("the other machine sent a file it was not asked for")
             rel, _, mtime, executable = listing["files"][i]
             path = safe_join(self.root, rel)
             if self._edited(rel, path):
@@ -290,8 +298,6 @@ class _Run:
             try:
                 return self.on_host(host)
             except (StartFailure, ConfigError) as e:
-                if host.local:
-                    return self.fail(str(e))
                 excluded[host.alias] = str(e)
                 self.warn(f"{host.alias} could not start the command: {e}")
 
@@ -338,6 +344,8 @@ class _Run:
                 raise StartFailure(f"synced_roots for {host.alias} does not cover {self.root}")
             self.warn("Syncthing mode: your last edits may not have arrived yet")
         sync, entries = (lambda session, hello: None), []
+        if mode == "none":
+            name += "-none"  # a folder of its own, without files from earlier syncs
         if mode == "git":
             name += "-git"
             commit = files.clean_commit(self.root)
@@ -394,13 +402,13 @@ class _Run:
         errors = []
         with tempfile.TemporaryDirectory() as temp:
             listing = PurePath(temp, "files")
-            Path(listing).write_bytes(b"\0".join(os.fsencode(n) for n in names))
+            Path(listing).write_bytes(rsync_list(names))
             argv = ["rsync", "-ltpz", "--from0", f"--files-from={listing}", "-e", " ".join(["ssh", *SSH_OPTIONS]),
                     f"{self.root}/", f"{target}:{folder}/"]
             code, _ = run_process(argv, None, None, None, lambda n, d: errors.append(d), self.cancel.is_set)
         if self.cancel.is_set():
             raise Cancelled
-        if code not in (0, 23, 24):  # some files vanished or could not be read; the next sync repairs that
+        if code not in (0, 24):  # 24: some files vanished meanwhile; the next sync repairs that
             raise RunnerError("rsync: " + b"".join(errors).decode("utf-8", "replace").strip()[-500:])
 
 

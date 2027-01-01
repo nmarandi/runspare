@@ -164,7 +164,11 @@ def run_remote(host, request, *, sync, pull, on_output, on_message, cancel) -> O
     """Run one command. sync(session, hello) sends files; pull(session, listing) fetches them."""
     started = False
     outcome = None
-    session = Session(ssh_argv(host), on_message, cancel)
+    argv = ssh_argv(host)
+    try:
+        session = Session(argv, on_message, cancel)
+    except OSError as e:
+        raise StartFailure(f"cannot start {argv[0]}: {e}") from None
     try:
         source = program(Path(runner.__file__).read_text(encoding="utf-8"))
         try:
@@ -175,7 +179,10 @@ def run_remote(host, request, *, sync, pull, on_output, on_message, cancel) -> O
         kind, data = session.receive("H", "B", seconds=HELLO_SECONDS)
         if kind == "B":
             raise StartFailure("busy with another command for this project")
-        sync(session, json.loads(data))
+        hello = json.loads(data)
+        if not isinstance(hello["dir"], str) or not isinstance(hello["rsync"], bool):
+            raise ValueError("bad greeting")
+        sync(session, hello)
         session.receive("A")
         session.send("G")  # an error here means it never left this machine
         started = True
@@ -189,7 +196,9 @@ def run_remote(host, request, *, sync, pull, on_output, on_message, cancel) -> O
         if request["pull"] and not outcome.timed_out:
             pull(session, json.loads(session.receive("P")[1]))
         return outcome
-    except (RunnerError, OSError) as e:
+    except (RunnerError, OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as e:
+        if not isinstance(e, (RunnerError, OSError)):  # the other side sent something malformed
+            e = RunnerError(f"unexpected data from the other machine ({type(e).__name__}: {e})")
         if outcome:
             outcome.pull_error = str(e)
             return outcome
