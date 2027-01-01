@@ -405,7 +405,7 @@ shift; exec sh -c "$*"
     assert messages[-1] == "sent 8 of 8 files"
     (root / "*").unlink()
     (root / "-dash").write_text("changed")
-    assert go("cat ./-dash; ls -A | wc -l; echo made > made").split() == [b"changed8"]
+    assert b"".join(go("cat ./-dash; ls -A | wc -l; echo made > made").split()) == b"changed8"  # macOS pads the number
     assert messages[-1] == "sent 1 of 7 files"
     go("cat made", pull=("made",))
     assert (root / "made").read_text() == "made\n"

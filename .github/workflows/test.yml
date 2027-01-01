@@ -19,7 +19,7 @@ jobs:
       - run: pytest -q -n 4
   ssh:
     # The whole path over real SSH, with the runner on the oldest Python it supports.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # newer images have no Python 3.9
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
