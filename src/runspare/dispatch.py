@@ -11,7 +11,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePath
 
-from . import files, stats
+from . import files, sessions, stats
 from .config import Config, ConfigError, Host, Project, check_command, load_project, state_dir
 from .metrics import collect_all
 from .runner import (Busy, FileLock, RunnerError, build_env, check_rel, receive_files, run_process,
@@ -268,7 +268,7 @@ class _Run:
         problem = save_run(self.cfg, {
             "time": round(began), "folder": str(self.cwd), "project": self.root.name + ("" if subdir == "." else f"/{subdir}"),
             "command": self.command, "host": self.result.host, "status": self.result.status,
-            "total": self.result.duration_seconds, "run": round((self.ended or time.monotonic()) - self.started, 2)})
+            "total": self.result.duration_seconds, "run": round((self.ended or time.monotonic()) - self.started, 2), **sessions.current()})
         if problem:
             self.warn(problem)
 

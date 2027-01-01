@@ -32,14 +32,14 @@ canvas{display:block;width:100%;height:44px;border-bottom:1px solid #2b303a}
 <header><h1>runspare</h1><p id="state">Connecting to your machines</p></header>
 <p class="next" id="next" aria-live="polite">Measuring</p>
 <div id="machines"></div>
-<p class="foot">Last 3 minutes. Rings from the outside: processor, memory, graphics card. The next job is a plain command; one that needs a GPU or a tag may go elsewhere.</p>
+<p class="foot">Last <span id="span">minutes</span>. Rings from the outside: processor, memory, graphics card. The next job is a plain command; one that needs a GPU or a tag may go elsewhere.</p>
 <div class="history"><h2>Last 30 days</h2><div id="history"></div></div>
 </main><script nonce="{{NONCE}}">
 "use strict";
-const SEGMENTS = 60, DELAY = 2.5, NS = "http://www.w3.org/2000/svg";
+const SEGMENTS = 60, NS = "http://www.w3.org/2000/svg";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const cards = new Map();
-let windowSeconds = 180, clockGap = 0, stopped = false;
+let windowSeconds = 300, every = 5, silent = 20, clockGap = 0, stopped = false;
 
 function make(tag, parent, text, kind) {
   const e = document.createElement(tag);
@@ -74,7 +74,7 @@ function card(host) {
     make("span", line, name);
     const value = make("b", line), canvas = make("canvas", lane);
     canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", `${name} of ${host.name} over the last 3 minutes`);
+    canvas.setAttribute("aria-label", `${name} of ${host.name} over time`);
     const one = {lane, value, canvas, column: i + 1, pointer: null, label: ""};
     canvas.addEventListener("pointermove", e => { one.pointer = e.offsetX; if (calm.matches) draw(); });
     canvas.addEventListener("pointerleave", () => { one.pointer = null; if (calm.matches) draw(); });
@@ -87,6 +87,9 @@ function card(host) {
 
 function update(data) {
   windowSeconds = data.window;
+  every = data.every;
+  silent = data.silent;
+  document.getElementById("span").textContent = every === 1 ? "minute" : `${every} minutes`;  // 60 readings
   clockGap = data.now - Date.now() / 1000;
   for (const host of data.hosts) {
     const c = cards.get(host.name) || card(host), last = host.online ? host.points.at(-1) : null;
@@ -119,7 +122,7 @@ function update(data) {
 }
 
 function draw() {
-  const now = Date.now() / 1000 + clockGap - (calm.matches ? 0 : DELAY);
+  const now = Date.now() / 1000 + clockGap - (calm.matches ? 0 : every + .5);
   for (const c of cards.values()) for (const lane of c.lanes) {
     lane.value.textContent = lane.label;
     const box = lane.canvas, width = box.clientWidth, height = box.clientHeight, scale = devicePixelRatio || 1;
@@ -134,7 +137,7 @@ function draw() {
     // A gap means the machine was offline, so start a new line after it.
     const lines = [];
     places.forEach((p, i) => {
-      if (!i || p[2][0] - places[i - 1][2][0] > 12) lines.push([]);
+      if (!i || p[2][0] - places[i - 1][2][0] > silent) lines.push([]);
       lines.at(-1).push(p);
     });
     const fill = g.createLinearGradient(0, 0, 0, height);
@@ -159,7 +162,7 @@ function draw() {
     }
     if (lane.pointer != null && places.length) {
       const near = places.reduce((a, b) => Math.abs(b[0] - lane.pointer) < Math.abs(a[0] - lane.pointer) ? b : a);
-      if (Math.abs(near[0] - lane.pointer) < 20) {
+      if (Math.abs(near[0] - lane.pointer) < Math.max(20, width / 50)) {
         g.fillStyle = "rgba(255,255,255,.5)";
         g.fillRect(near[0], 0, 1, height);
         g.beginPath();
@@ -179,13 +182,13 @@ async function poll() {
     if (!answer.ok) throw new Error(answer.status);
     update(await answer.json());
     stopped = false;
-    state.textContent = "Updates every 2 seconds. Press Ctrl+C in the terminal to stop.";
+    state.textContent = `Updates every ${every === 1 ? "second" : every + " seconds"}. Press Ctrl+C in the terminal to stop.`;
   } catch {
     stopped = true;
     state.textContent = "Stopped. Run runspare stats again to start a new page.";
   }
   if (calm.matches) draw();
-  setTimeout(poll, stopped ? 5000 : 2000);
+  setTimeout(poll, stopped ? 5000 : every * 1000);
 }
 let shown = "";
 async function loadHistory() {

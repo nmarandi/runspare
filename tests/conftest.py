@@ -11,7 +11,8 @@ def home(tmp_path_factory, monkeypatch):
     path = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(path))
     monkeypatch.setenv("USERPROFILE", str(path))
-    monkeypatch.delenv("RUNSPARE_CONFIG", raising=False)
+    for name in ("RUNSPARE_CONFIG", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):  # an agent may run the tests
+        monkeypatch.delenv(name, raising=False)
     return path
 
 

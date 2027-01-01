@@ -4,6 +4,7 @@
   "weights": {"cpu": 0.6, "mem": 0.4},
   "min_free_vram_mb": 2048,
   "history_runs": 10000,
+  "live_seconds": 5,
   "allow": [],
   "deny": ["rm -rf /"],
   "hosts": [

@@ -107,7 +107,7 @@ def _ticks():
     return ticks[3] + ticks[4], sum(ticks)
 
 
-def readings(seconds=2):
+def readings(seconds):
     """Measure again and again. cpu_percent is the processor use since the reading before."""
     windows = os.name == "nt"  # measure() already reports it there
     before = None if windows else _ticks()
@@ -124,7 +124,7 @@ def readings(seconds=2):
         time.sleep(max(seconds - (time.monotonic() - began), 0.1))
 
 
-def watch(stdin):
+def watch(stdin, seconds):
     """Print readings until stdin closes or stays silent, so nothing is left running here."""
     heard = [time.monotonic()]
 
@@ -134,12 +134,12 @@ def watch(stdin):
         os._exit(0)
 
     threading.Thread(target=listen, daemon=True).start()
-    for data in readings():
+    for data in readings(seconds):
         try:
             print(json.dumps(data), flush=True)
         except OSError:
             os._exit(0)
-        if time.monotonic() - heard[0] > SILENCE_SECONDS:
+        if time.monotonic() - heard[0] > SILENCE_SECONDS + 2 * seconds:
             os._exit(0)
 
 

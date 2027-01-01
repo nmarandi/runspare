@@ -3,7 +3,7 @@
 **Why:** see how busy every machine is right now, and where the next job would go.
 
 **What people get:** `runspare stats` opens one page. On top: moving charts of processor, memory and graphics card for each
-machine over the last 3 minutes. Below: the statistics, which pick up new runs every 10 seconds. It runs until Ctrl+C.
+machine over the last 60 readings. Below: the statistics, which pick up new runs every 10 seconds. It runs until Ctrl+C.
 
 **Approaches**
 
@@ -14,7 +14,7 @@ machine over the last 3 minutes. Below: the statistics, which pick up new runs e
 **Decided**
 
 - Nothing runs when nobody is watching: everything ends with the command.
-- One SSH connection per machine stays open and sends a reading every 2 seconds, instead of a new connection each time.
+- One SSH connection per machine stays open and sends a reading every 5 seconds (`live_seconds`), instead of a new connection each time.
 
 **My calls**
 
@@ -24,4 +24,6 @@ machine over the last 3 minutes. Below: the statistics, which pick up new runs e
 - "Next job goes to" comes from the same code that chooses for real, for a plain command without tags or GPU.
 - The server listens on 127.0.0.1 only, and its address holds a random key, so other users and websites cannot read it.
 - The other side stops by itself when the connection closes, or when it hears nothing for a minute.
+- Each run is saved with the id of the Claude Code or Codex session that started it. Claude Code titles are looked up for the
+  page only, and not saved.
 - A machine that does not answer is tried again every 5 seconds and shown as offline meanwhile.

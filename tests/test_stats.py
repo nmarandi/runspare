@@ -159,3 +159,43 @@ def test_the_command(cli):
     assert cli("-c", "echo hi").returncode == 0
     got = cli("stats")
     assert got.returncode == 0 and b"echo hi" in got.stdout and b"1 run" in got.stdout
+
+
+def name_session(home, session, *titles):
+    folder = home / ".claude" / "projects" / "-p-game"
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = [json.dumps({"type": "custom-title", "customTitle": t}) for t in titles]
+    (folder / f"{session}.jsonl").write_text("\n".join(["x" * 300_000, *lines, '{"type": "user", "text": "custom-title"}', '{"cut']))
+
+
+def test_a_run_knows_its_session(setup, home, monkeypatch):
+    setup()
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "11112222-aa")
+    setup(host="local")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "../../secret")  # not an id
+    monkeypatch.setenv("CODEX_THREAD_ID", "33334444-bb")
+    setup()
+    assert [(r["agent"], r["session"]) for r in rows()] == [("", ""), ("Claude Code", "11112222-aa"), ("Codex", "33334444-bb")]
+    html = page()
+    assert "Claude Code 11112222" in html and "Codex 33334444" in html and "No session" in html
+    name_session(home, "11112222-aa", "old name", "Fix the <img> tag")
+    html = page()
+    assert "Fix the &lt;img&gt; tag" in html and "old name" not in html and "Claude Code 11112222" not in html
+
+
+def test_sessions_are_added_up(home):
+    add(session="s1", agent="Claude Code", time=time.time() - 50)
+    add(session="s2", agent="Claude Code", time=time.time() - 40)
+    add(session="s1", agent="Claude Code", host="b", project="web", status="timeout", run=5.0)
+    add(session=7)  # damaged
+    last, first, second = stats.summarize(rows(), time.time())["sessions"]
+    assert (last["session"], last["runs"]) == ("", 1)
+    assert (first["session"], first["runs"], first["failed"], first["machines"], first["projects"]) == ("s1", 2, 1, {"a": 10.0, "b": 5.0}, ["web", "game"])
+    assert second["session"] == "s2"
+
+
+def test_a_saved_id_cannot_reach_other_files(home):
+    (home / ".claude" / "projects" / "p").mkdir(parents=True)
+    (home / ".claude" / "secret.jsonl").write_text('{"type": "custom-title", "customTitle": "secret"}')
+    add(session="../../secret", agent="Claude Code")
+    assert ">secret<" not in page()

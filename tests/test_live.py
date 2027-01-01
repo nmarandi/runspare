@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from runspare import live, probe, stats
+from runspare.config import ConfigError
 from runspare.session import BOOTSTRAP
 
 from conftest import OS
@@ -35,7 +36,7 @@ def monitor(config, monkeypatch):
     made = []
 
     def make(**hosts):
-        m = live.Monitor(config(local={"os": OS}, **{name: {"os": OS} for name in hosts}))
+        m = live.Monitor(config(top={"live_seconds": 1}, local={"os": OS}, **{name: {"os": OS} for name in hosts}))
         m.programs, m.started = programs, started
         programs.update({k: v for k, v in hosts.items() if v})
         made.append(m)
@@ -79,8 +80,20 @@ def test_silence_counts_as_offline(monitor):
     assert not host(m, "local")["online"] and "no answer" in host(m, "local")["error"]
 
 
+def test_the_speed_is_a_setting(config, monkeypatch):
+    assert config().live_seconds == 5 and b"watch(sys.stdin.buffer, 30)" in live.stream_program(30)
+    asked = []
+    monkeypatch.setattr(live.probe, "readings", lambda seconds: asked.append(seconds) or [])
+    m = live.Monitor(config(top={"live_seconds": 30}))
+    m._local(m.cfg.local)
+    assert asked == [30] and m.snapshot()["every"] == 30
+    for wrong in (0, 61):
+        with pytest.raises(ConfigError):
+            config(top={"live_seconds": wrong})
+
+
 def test_the_probe_stops_when_the_connection_does():
-    source = live.stream_program()
+    source = live.stream_program(1)
     process = subprocess.Popen([PY, "-c", BOOTSTRAP], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     process.stdin.write(source)
     process.stdin.flush()
@@ -91,7 +104,7 @@ def test_the_probe_stops_when_the_connection_does():
 
 
 def test_the_probe_stops_after_silence():
-    code = "import probe, sys; probe.SILENCE_SECONDS = 1; probe.watch(sys.stdin.buffer)"
+    code = "import probe, sys; probe.SILENCE_SECONDS = 1; probe.watch(sys.stdin.buffer, 0.5)"
     process = subprocess.Popen([PY, "-c", code], cwd=Path(probe.__file__).parent, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
     assert process.wait(20) == 0  # although stdin is still open
     process.stdin.close()

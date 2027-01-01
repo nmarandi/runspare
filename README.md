@@ -114,10 +114,12 @@ Approve it once with `runspare trust`. Until then the project only runs locally.
 
 `runspare stats` opens one page that updates itself. At the top you see how busy every machine is right now, with moving
 charts of processor, memory and graphics card, and where the next job would go. Below are the last 30 days: how long each
-machine worked and when, which one is faster at each task, and the latest runs. New runs appear within 10 seconds.
+machine worked and when, which one is faster at each task, which Claude Code or Codex sessions started the runs, and the
+latest runs. New runs appear within 10 seconds.
 
-The page works until you press Ctrl+C, and only on this computer. Meanwhile the other machines send a reading every 2
-seconds over one SSH connection each; nothing keeps running there afterwards. Agents and scripts only get the short text
+The page works until you press Ctrl+C, and only on this computer. Meanwhile the other machines send a reading every 5
+seconds over one SSH connection each; nothing keeps running there afterwards. `"live_seconds"` in `hosts.json` changes the
+speed, from 1 to 60. Agents and scripts only get the short text
 summary. The statistics count commands started through runspare on this computer, by you or by an agent.
 
 The runs are saved in `~/.runspare/history.jsonl` on this computer only. **The command text is saved too**, so a password

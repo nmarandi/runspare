@@ -55,6 +55,7 @@ class Config:
     allow: tuple
     deny: tuple
     history_runs: int  # how many runs `runspare stats` remembers; 0 saves none
+    live_seconds: int  # time between two readings on the page of `runspare stats`
 
     @property
     def local(self) -> Host:
@@ -199,7 +200,10 @@ def parse_config(data) -> Config:
     history_runs = r.take("history_runs", int, 10_000)
     if history_runs < 0:
         raise ConfigError("hosts.json: history_runs must be 0 (save nothing) or more")
-    config = Config(hosts, margin, cpu, mem, vram, _regexes(r, "allow"), _regexes(r, "deny"), history_runs)
+    live_seconds = r.take("live_seconds", int, 5)
+    if not 1 <= live_seconds <= 60:
+        raise ConfigError("hosts.json: live_seconds must be from 1 to 60")
+    config = Config(hosts, margin, cpu, mem, vram, _regexes(r, "allow"), _regexes(r, "deny"), history_runs, live_seconds)
     r.done()
     return config
 

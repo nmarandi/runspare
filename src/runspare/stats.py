@@ -9,13 +9,14 @@ from html import escape
 from pathlib import Path
 from statistics import median
 
+from . import sessions
 from .config import state_dir
 from .runner import Busy, FileLock
 
 DAYS = 30
 MAX_COMMAND = 300
 SLOTS = 96  # parts of the clock, 15 minutes each
-MAX_TASKS, MAX_LATEST = 40, 30  # shown on the page
+MAX_TASKS, MAX_SESSIONS, MAX_LATEST = 40, 20, 30  # shown on the page
 FAILED = ("command_failed", "timeout", "connection_lost")
 WORDS = {"ok": "ok", "command_failed": "failed", "timeout": "timed out", "connection_lost": "connection lost", "cancelled": "cancelled"}
 KINDS = {"time": (int, float), "folder": str, "project": str, "command": str, "host": str, "status": str,
@@ -75,6 +76,9 @@ def load() -> list[dict]:
         except ValueError:
             continue
         if isinstance(row, dict) and all(isinstance(row.get(k), kind) for k, kind in KINDS.items()):
+            for k in ("agent", "session"):  # missing in runs typed by a person, and before 0.4.0
+                if not isinstance(row.get(k), str):
+                    row[k] = ""
             rows.append(row)
     return rows
 
@@ -109,6 +113,9 @@ def summarize(rows: list[dict], now: float) -> dict:
         return {"runs": len(some), "failed": sum(r["status"] in FAILED for r in some), "seconds": sum(r["run"] for r in some)}
 
     machines = [{"host": host, **totals(some)} for (host,), some in group("host").items()]
+    started_by = [{"agent": agent, "session": session, "last": some[-1]["time"], "projects": list(dict.fromkeys(r["project"] for r in reversed(some))),
+                   "machines": {h: sum(r["run"] for r in some if r["host"] == h) for h in hosts if any(r["host"] == h for r in some)}, **totals(some)}
+                  for (agent, session), some in group("agent", "session").items()]
     tasks = []
     for (folder, command, host), some in group("folder", "command", "host").items():
         good = [r for r in some if r["status"] == "ok"]
@@ -120,6 +127,7 @@ def summarize(rows: list[dict], now: float) -> dict:
     size = {key: sum(r["run"] for r in some) for key, some in group("folder", "command").items()}
     tasks.sort(key=lambda t: (-size[t["folder"], t["command"]], t["folder"], t["command"], t["host"]))
     return {**totals(rows), "machines": sorted(machines, key=lambda m: -m["seconds"]), "tasks": tasks,
+            "sessions": sorted(started_by, key=lambda x: -x["last"]),
             "latest": rows[::-1], "hosts": hosts, "clock": clock, "days": [{"date": d, "hosts": used} for d, used in days.items()]}
 
 
@@ -217,7 +225,7 @@ table{border-collapse:collapse;width:100%}
 th{text-align:left;font-weight:500;font-size:13px;color:var(--soft);white-space:nowrap}
 th,td{padding:10px 20px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
 th{padding-top:0}tr:last-child td{border:0;padding-bottom:0}
-td .who{white-space:nowrap}td code{display:block;min-width:200px;overflow-wrap:anywhere}td.num{color:var(--soft)}td.time{text-align:right;color:var(--ink)}
+td .who{white-space:nowrap}td b{display:block;font-weight:600;min-width:200px;overflow-wrap:anywhere}td code{display:block;min-width:200px;overflow-wrap:anywhere}td.num{color:var(--soft)}td.time{text-align:right;color:var(--ink)}
 .bad::before{content:"\\2715";color:var(--bad);margin-right:6px;font-weight:700}
 .head{margin-bottom:16px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -313,8 +321,21 @@ def section(s: dict, place) -> str:
     fastest, ratio = max((_faster(some) for some in groups.values()), key=lambda found: found[1])
     win = f'<div><dt>Best win</dt><dd>{_text(_cut(fastest["command"], 60))}<br><small>{ratio:.1f}x faster on {_text(fastest["host"])}</small></dd></div>' if fastest else ""
 
+    names = {}
+
+    def name_of(row):
+        key = row["agent"], row["session"]
+        if key not in names:
+            names[key] = sessions.title(*key) if row["session"] else "No session"
+        return _text(_cut(names[key], 80))
+
+    started_by = "".join(
+        f'<tr><td><b>{name_of(x)}</b><small>{_text(", ".join(x["projects"][:3]))}{" and more" if len(x["projects"]) > 3 else ""}</small></td>'
+        f'<td>{"".join(f"""<span class="who" style="{colors[h]}"><i></i>{_text(h)} {duration(v)}</span>""" for h, v in x["machines"].items())}</td>'
+        f'<td class="num">{_runs(x)}</td><td class="num time">{duration(x["seconds"])}</td><td class="num">{_when(x["last"])}</td></tr>'
+        for x in s["sessions"][:MAX_SESSIONS])
     latest = "".join(
-        f'<tr><td class="num">{_when(r["time"])}</td><td><code>{_text(r["command"])}</code><small>{_text(r["project"])}</small></td>'
+        f'<tr><td class="num">{_when(r["time"])}</td><td><code>{_text(r["command"])}</code><small>{_text(r["project"])}{f", {name_of(r)}" if r["session"] else ""}</small></td>'
         f'<td>{who(r["host"])}</td><td class="num time">{duration(r["total"])}</td>'
         f'<td class="num"><span{" class=bad" if r["status"] in FAILED else ""}>{_text(WORDS.get(r["status"], r["status"]))}</span></td></tr>'
         for r in s["latest"][:MAX_LATEST])
@@ -329,6 +350,9 @@ def section(s: dict, place) -> str:
 <section><div class="head"><h2>Which machine is faster?</h2>
 <p>Typical time of each task's successful runs. The pale end of a bar is choosing a machine and copying files.</p></div><div class="card">{tasks}</div>
 {f"<p>The {MAX_TASKS} tasks that took the most time, of {len(groups)}.</p>" if len(groups) > MAX_TASKS else ""}</section>
+<section><div class="head"><h2>Sessions</h2><p>Who started the runs. "No session" means typed in a terminal, or saved before runspare 0.4.0{more(MAX_SESSIONS, len(s["sessions"]))}.</p></div><div class="card wide">
+<table><thead><tr><th scope="col">Session</th><th scope="col">Machines</th><th scope="col">Runs</th><th scope="col">Time</th><th scope="col">Last run</th></tr></thead>
+<tbody>{started_by}</tbody></table></div></section>
 <section><div class="head"><h2>Latest runs</h2><p>{_count(s["runs"], "run")}, {s["failed"]} failed{more(MAX_LATEST, s["runs"])}</p></div><div class="card wide">
 <table><thead><tr><th scope="col">Started</th><th scope="col">Task</th><th scope="col">Machine</th><th scope="col">Time</th><th scope="col">Result</th></tr></thead>
 <tbody>{latest}</tbody></table></div></section>

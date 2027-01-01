@@ -17,16 +17,15 @@ from .metrics import Metrics, from_probe
 from .scoring import choose, cpu_busy, score_host
 from .session import program, ssh_argv
 
-WINDOW_SECONDS = 180
 RETRY_SECONDS = 5
-SILENT_SECONDS = 12  # without a reading for this long, a machine counts as offline
+READINGS = 60  # on a chart
 MAX_LINE = 100_000
 
 
-def stream_program() -> bytes:
+def stream_program(seconds: int) -> bytes:
     """probe.py, changed to keep measuring instead of measuring once."""
     source = Path(probe.__file__).read_text(encoding="utf-8")
-    return program(f"__name__ = 'live'\n{source}\nwatch(sys.stdin.buffer)\n")
+    return program(f"__name__ = 'live'\n{source}\nwatch(sys.stdin.buffer, {seconds:d})\n")
 
 
 class Monitor:
@@ -34,7 +33,10 @@ class Monitor:
 
     def __init__(self, cfg: Config):
         self.cfg = cfg
-        self.points = {h.alias: deque(maxlen=WINDOW_SECONDS) for h in cfg.hosts}
+        self.every = cfg.live_seconds
+        self.window = self.every * READINGS
+        self.silent = 10 + 2 * self.every  # without a reading for this long, a machine counts as offline
+        self.points = {h.alias: deque(maxlen=2 * READINGS) for h in cfg.hosts}
         self.last: dict[str, Metrics] = {}
         self.seen, self.errors, self.processes = {}, {}, {}
         self.lock = threading.Lock()
@@ -72,7 +74,7 @@ class Monitor:
             self.stopped.wait(RETRY_SECONDS)
 
     def _local(self, host: Host) -> None:
-        for data in probe.readings():
+        for data in probe.readings(self.every):
             if self.stopped.is_set():
                 return
             self._add(host, data)
@@ -86,7 +88,7 @@ class Monitor:
                 return
             problem = None
             try:
-                process.stdin.write(stream_program())
+                process.stdin.write(stream_program(self.every))
                 process.stdin.flush()
                 while line := process.stdout.readline(MAX_LINE):
                     try:
@@ -126,11 +128,11 @@ class Monitor:
         for host in self.cfg.hosts:
             name = host.alias
             m, error = last.get(name), errors.get(name)
-            if m and now - seen[name] > SILENT_SECONDS:
+            if m and now - seen[name] > self.silent:
                 m, error = None, f"no answer for {now - seen[name]:.0f} seconds"
             metrics[name] = m or Metrics(False, "live", error=error)
             row = {"name": name, "color": self.colors[name], "online": bool(m), "error": error,
-                   "points": [p for p in points[name] if p[0] > now - WINDOW_SECONDS - 10]}
+                   "points": [p for p in points[name] if p[0] > now - self.window - 2 * self.every]}
             if m:
                 card = max(m.gpus, key=lambda g: g.util or 0, default=None)
                 row |= {"cores": m.cores, "memory_gb": round(m.mem_total / 2**30, 1), "score": round(score_host(self.cfg, host, m, gpu=False), 2),
@@ -141,7 +143,7 @@ class Monitor:
         ready = all(r["online"] or r["error"] for r in rows)
         shell = "bash" if any("bash" in h.shells for h in self.cfg.hosts) else next(iter(self.cfg.local.shells))
         following = choose(self.cfg, metrics, gpu=False, needs=(), shell=shell, excluded={}).alias if ready else None
-        return {"now": now, "window": WINDOW_SECONDS, "next": following, "hosts": rows}
+        return {"now": now, "window": self.window, "every": self.every, "silent": self.silent, "next": following, "hosts": rows}
 
 
 def _end(process) -> None:
