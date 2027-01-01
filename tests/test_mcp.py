@@ -1,6 +1,9 @@
 import json
 import os
+import subprocess
 import sys
+import threading
+import time
 
 import anyio
 import pytest
@@ -23,33 +26,64 @@ def ask(home, tmp_path):
     config = {"version": 1, "hosts": [{"alias": "local", "local": True, "os": OS, "shells": SHELLS}]}
     (home / ".smart-run" / "hosts.json").write_text(json.dumps(config))
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
-    server = StdioServerParameters(command=PY, args=["-m", "smart_run.cli", "mcp"], env=env)
 
     def go(tool=None, give_up=None, **arguments):
-        async def talk():
-            async with Client(server) as client:
-                if tool is None:
-                    return (await client.list_tools()).tools
-                with anyio.move_on_after(60 if give_up is None else 120) as scope:
-                    if give_up:
-                        async def watch():
-                            await anyio.to_thread.run_sync(wait_for, give_up)
-                            scope.cancel()
+        with Talk(env) as talk:
+            if tool is None:
+                return talk.ask("tools/list")["tools"]
+            if give_up:
+                number = talk.send("tools/call", {"name": tool, "arguments": arguments})
+                wait_for(give_up)
+                talk.send("notifications/cancelled", {"requestId": number}, notify=True)
+                time.sleep(3)  # the command must be gone while the server still runs
+                assert not still_growing(give_up)
+                return talk.ask("tools/list")["tools"]
+            return json.loads(talk.ask("tools/call", {"name": tool, "arguments": arguments})["content"][0]["text"])
 
-                        async with anyio.create_task_group() as group:
-                            group.start_soon(watch)
-                            await client.call_tool(tool, arguments)
-                    got = await client.call_tool(tool, arguments)
-                    if got.is_error:
-                        return got.content[0].text
-                    return json.loads(got.content[0].text)
-                if give_up:  # the server must still answer, and the command must be gone
-                    with anyio.fail_after(30):
-                        return (await client.list_tools()).tools
-
-        return anyio.run(talk)
-
+    go.env = env
     return go
+
+
+class Talk:
+    """A minimal MCP client, so these tests do not depend on the SDK's own one."""
+
+    def __init__(self, env):
+        self.process = subprocess.Popen([PY, "-m", "smart_run.cli", "mcp"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.number = 0
+        self.ask("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}})
+        self.send("notifications/initialized", notify=True)
+
+    def send(self, method, params=None, notify=False):
+        message = {"jsonrpc": "2.0", "method": method, "params": params or {}}
+        if not notify:
+            self.number += 1
+            message["id"] = self.number
+        self.process.stdin.write(json.dumps(message).encode() + b"\n")
+        self.process.stdin.flush()
+        return self.number
+
+    def ask(self, method, params=None):
+        number = self.send(method, params)
+        timer = threading.Timer(60, self.process.kill)
+        timer.start()
+        try:
+            for line in self.process.stdout:
+                answer = json.loads(line)
+                if answer.get("id") == number:
+                    return answer["result"]
+        finally:
+            timer.cancel()
+        raise AssertionError("the server ended")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.process.stdin.close()
+        try:
+            assert self.process.wait(15) == 0
+        finally:
+            self.process.kill()
 
 
 def command(code, *args):
@@ -59,11 +93,11 @@ def command(code, *args):
 
 
 def test_exactly_three_tools(ask):
-    tools = {t.name: t for t in ask()}
+    tools = {t["name"]: t for t in ask()}
     assert set(tools) == {"get_hosts_status", "run_on_best_host", "run_on_host"}
     wanted = {"command", "cwd", "require_gpu", "pull_paths", "sync_mode", "timeout", "dry_run", "needs", "shell", "env"}
-    assert set(tools["run_on_best_host"].input_schema["properties"]) == wanted
-    assert set(tools["run_on_host"].input_schema["properties"]) == wanted | {"host"}
+    assert set(tools["run_on_best_host"]["inputSchema"]["properties"]) == wanted
+    assert set(tools["run_on_host"]["inputSchema"]["properties"]) == wanted | {"host"}
 
 
 def test_status(ask):
@@ -102,6 +136,23 @@ def test_cancel_kills_the_command(ask, tmp_path):
     from smart_run.shells import join_words
 
     assert len(ask("run_on_best_host", give_up=file, command=join_words(words, SHELL), cwd=str(tmp_path), shell=SHELL)) == 3
+    assert not still_growing(file)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="on Ubuntu 24.04 the SDK's client 2.4.1 hangs even with a bare SDK server")
+def test_official_client(ask):
+    async def talk():
+        async with Client(StdioServerParameters(command=PY, args=["-m", "smart_run.cli", "mcp"], env=ask.env)) as client:
+            return len((await client.list_tools()).tools), (await client.call_tool("get_hosts_status", {})).is_error
+
+    assert anyio.run(talk) == (3, False)
+
+
+def test_closing_the_server_kills_the_command(ask, tmp_path):
+    file = tmp_path / "grow"
+    with Talk(ask.env) as talk:
+        talk.send("tools/call", {"name": "run_on_best_host", "arguments": {"command": command(*grandchild(file)[2:]), "cwd": str(tmp_path), "shell": SHELL}})
+        wait_for(file)
     assert not still_growing(file)
 
 

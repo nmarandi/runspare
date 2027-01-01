@@ -378,8 +378,8 @@ def test_real_command_lines(config, tmp_path, monkeypatch, mode):
     tools = tmp_path / "tools"
     tools.mkdir()
     (tools / "ssh").write_text("""#!/bin/sh
-while :; do case "$1" in -T|--) shift ;; -o) shift 2 ;; *) break ;; esac; done
-[ "$1" = me@there ] || exit 255
+while :; do case "$1" in -T|--) shift ;; -o) shift 2 ;; -l) user=$2@; shift 2 ;; *) break ;; esac; done
+[ "$user$1" = me@there ] || exit 255
 shift; exec sh -c "$*"
 """)
     (tools / "ssh").chmod(0o755)
@@ -401,11 +401,11 @@ shift; exec sh -c "$*"
         assert got.status == "ok", (got, out)
         return b"".join(out)
 
-    assert go("./link; ls -A | wc -l").split() == [b"ran", b"8"]
+    assert go("./link; ls -A | wc -l").split() == [b"ran", b"9"]  # one name has two lines
     assert messages[-1] == "sent 8 of 8 files"
     (root / "*").unlink()
     (root / "-dash").write_text("changed")
-    assert go("cat ./-dash; ls -A | wc -l; echo made > made").split() == [b"changed", b"7"]
+    assert go("cat ./-dash; ls -A | wc -l; echo made > made").split() == [b"changed8"]
     assert messages[-1] == "sent 1 of 7 files"
     go("cat made", pull=("made",))
     assert (root / "made").read_text() == "made\n"
