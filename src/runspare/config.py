@@ -214,7 +214,7 @@ def config_path() -> Path:
 def load_config(path: Path | None = None) -> Config:
     path = path or config_path()
     if not path.exists():
-        raise ConfigError(f"{path} does not exist; create it with: runspare init")
+        raise ConfigError(f"{path} does not exist; create it with: runspare init (or: uvx runspare init)")
     return parse_config(_read_json(path))
 
 

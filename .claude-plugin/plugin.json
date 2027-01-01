@@ -1,0 +1,17 @@
+{
+  "name": "runspare",
+  "version": "0.1.0",
+  "description": "Runs heavy commands on the freest of your machines, over SSH.",
+  "author": {"name": "nmarandi"},
+  "homepage": "https://github.com/nmarandi/runspare",
+  "repository": "https://github.com/nmarandi/runspare",
+  "license": "MIT",
+  "keywords": ["ssh", "remote", "build", "mcp", "performance"],
+  "mcpServers": {
+    "runspare": {
+      "command": "uvx",
+      "args": ["--from", "${CLAUDE_PLUGIN_ROOT}", "runspare", "mcp"],
+      "timeout": 3600000
+    }
+  }
+}

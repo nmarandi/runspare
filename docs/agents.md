@@ -17,7 +17,10 @@ If an app cannot find `runspare`, use its full path, which `which runspare` or `
 
 ## Claude Code
 
-For all your projects:
+The easiest way is [the plugin](../README.md#start). It needs `uv`, already allows one hour per call, and tells Claude
+which commands to send, so you can skip the routing rule. Update it with `claude plugin update runspare@runspare`.
+
+Without the plugin, for all your projects:
 
 ```sh
 claude mcp add --transport stdio --scope user runspare -- runspare mcp
@@ -46,10 +49,44 @@ codex mcp add runspare -- runspare mcp
 Then raise the limit in `~/.codex/config.toml`, because Codex stops waiting after **60 seconds** by default
 ([example](../examples/codex.config.toml), [source](https://learn.chatgpt.com/docs/extend/mcp.md?surface=cli)).
 
+## Gemini CLI
+
+```sh
+gemini mcp add --scope user --timeout 3600000 runspare runspare mcp
+```
+
+`--timeout` is in milliseconds. ([source](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md))
+
+## GitHub Copilot CLI
+
+```sh
+copilot mcp add runspare -- runspare mcp
+```
+
+([source](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers))
+
+## VS Code
+
+```sh
+code --add-mcp '{"name":"runspare","type":"stdio","command":"runspare","args":["mcp"]}'
+```
+
+That is for bash and zsh. In Windows PowerShell 5, write each inner `"` as `\"`.
+([source](https://code.visualstudio.com/docs/agents/reference/mcp-configuration))
+
+## Cursor
+
+Add [this](../examples/claude_desktop_config.json) to `~/.cursor/mcp.json`. ([source](https://cursor.com/docs/mcp))
+
 ## Antigravity
 
 Add [this](../examples/antigravity.mcp_config.json) to `~/.gemini/config/mcp_config.json`. Without `timeoutSeconds`, calls
 end after 180 seconds. ([source](https://antigravity.google/docs/mcp))
+
+## Any other agent
+
+Most accept the same `mcpServers` block as [Claude Desktop](../examples/claude_desktop_config.json). The server speaks
+MCP over stdio, and its command is `runspare mcp`. Agents without MCP can call the `runspare` command directly.
 
 These settings were checked against each agent's documentation in January 2027. Our tests use the official MCP client
 library, not the agents themselves.

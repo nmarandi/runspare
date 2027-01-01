@@ -9,7 +9,13 @@ description = "Run heavy commands on the freest of your machines. Works with any
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
+keywords = ["ssh", "remote", "build", "load", "mcp", "ai-agents"]
 dependencies = ["mcp>=2.4,<3"]
+
+[project.urls]
+Homepage = "https://github.com/nmarandi/runspare"
+Issues = "https://github.com/nmarandi/runspare/issues"
+Changes = "https://github.com/nmarandi/runspare/releases"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-xdist>=3"]

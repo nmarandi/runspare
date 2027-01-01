@@ -32,4 +32,17 @@ def test_stignore_matches_the_default_excludes():
 def test_links_in_the_docs_exist():
     for page in [ROOT / "README.md", *(ROOT / "docs").glob("*.md")]:
         for target in re.findall(r"\]\(([^)#]+)[^)]*\)", page.read_text(encoding="utf-8")):
+            target = target.replace("https://github.com/nmarandi/runspare/blob/main/", "../" if page.parent.name == "docs" else "")
             assert target.startswith("https://") or (page.parent / target).exists(), f"{page.name}: {target}"
+
+
+def test_every_file_names_the_same_version():
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    registry = json.loads((ROOT / "server.json").read_text())
+    plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
+    assert {registry["version"], registry["packages"][0]["version"], plugin["version"]} == {version}
+
+
+def test_the_registry_can_confirm_the_owner():
+    name = json.loads((ROOT / "server.json").read_text())["name"]
+    assert f"<!-- mcp-name: {name} -->" in (ROOT / "README.md").read_text(encoding="utf-8")

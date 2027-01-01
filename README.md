@@ -16,16 +16,47 @@ machines: they only need SSH and Python 3.9 or newer.
 
 ## Start
 
-You need Python 3.11 or newer here, and SSH keys that already work for the other machines ([how](docs/setup.md)).
+You need SSH keys that already work for the other machines ([how](https://github.com/nmarandi/runspare/blob/main/docs/setup.md)).
+
+**Claude Code**, with [uv](https://docs.astral.sh/uv/getting-started/installation/) installed. List your machines in a
+terminal:
 
 ```sh
-pipx install git+https://github.com/nmarandi/runspare
-runspare init
-runspare doctor
-runspare --dry-run hostname
+uvx runspare init
 ```
 
-Then [connect your agent](docs/agents.md).
+Then, inside Claude Code:
+
+```text
+/plugin marketplace add nmarandi/runspare
+/plugin install runspare@runspare
+```
+
+**Any other agent, or by hand.** Install the command with one of these (`pipx` needs Python 3.11 or newer):
+
+```sh
+uv tool install runspare
+pipx install runspare
+```
+
+Then list your machines and check them:
+
+```sh
+runspare init
+runspare doctor
+```
+
+Last, connect your agent:
+
+| Agent | Command |
+|---|---|
+| Codex | `codex mcp add runspare -- runspare mcp` |
+| Gemini CLI | `gemini mcp add --scope user --timeout 3600000 runspare runspare mcp` |
+| GitHub Copilot CLI | `copilot mcp add runspare -- runspare mcp` |
+| VS Code | `code --add-mcp '{"name":"runspare","type":"stdio","command":"runspare","args":["mcp"]}'` |
+| Claude Desktop, Cursor, Antigravity, others | [a few lines in a settings file](https://github.com/nmarandi/runspare/blob/main/docs/agents.md) |
+
+[More on each agent](https://github.com/nmarandi/runspare/blob/main/docs/agents.md), including time limits, which matter for long commands.
 
 ## What happens on each run
 
@@ -59,8 +90,8 @@ failed.
 
 ## Settings
 
-Your machines are in `~/.runspare/hosts.json` ([example](examples/hosts.example.json)). A project can have its own
-`.runspare.json` ([example](examples/project.runspare.json)).
+Your machines are in `~/.runspare/hosts.json` ([example](https://github.com/nmarandi/runspare/blob/main/examples/hosts.example.json)). A project can have its own
+`.runspare.json` ([example](https://github.com/nmarandi/runspare/blob/main/examples/project.runspare.json)).
 
 Folders like `node_modules` are not copied, because they often hold files for one system. Name the install command in
 the project file, and it runs on the other machine the first time and whenever its inputs change:
@@ -75,7 +106,7 @@ Approve it once with `runspare trust`. Until then the project only runs locally.
 |---|---|
 | `auto` | normally: `rsync` if both machines have it and neither is native Windows, otherwise `builtin` |
 | `git` | everything is committed, and the build reads git history |
-| `syncthing` | [Syncthing](docs/setup.md#syncthing) already keeps the project on both machines |
+| `syncthing` | [Syncthing](https://github.com/nmarandi/runspare/blob/main/docs/setup.md#syncthing) already keeps the project on both machines |
 | `none` | the command needs no project files |
 
 ## Good to know
@@ -93,7 +124,9 @@ Approve it once with `runspare trust`. Until then the project only runs locally.
 
 ## Tested
 
-Automated tests cover Windows and Linux. Runs between two machines have been tested for real from Windows to Windows
-only. macOS, and real runs between other pairs, still need someone to try them.
+Automated tests run on Windows, Linux and macOS, including one over real SSH on Linux. Runs between two machines have
+been tried for real from Windows to Windows only.
 
-More: [setup](docs/setup.md), [agents](docs/agents.md), [other tools](docs/appendix.md). MIT license.
+More: [setup](https://github.com/nmarandi/runspare/blob/main/docs/setup.md), [agents](https://github.com/nmarandi/runspare/blob/main/docs/agents.md), [other tools](https://github.com/nmarandi/runspare/blob/main/docs/appendix.md). MIT license.
+
+<!-- mcp-name: io.github.nmarandi/runspare -->

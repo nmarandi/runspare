@@ -1,0 +1,8 @@
+{
+  "name": "runspare",
+  "description": "Runs heavy commands on the freest of your machines, over SSH.",
+  "owner": {"name": "nmarandi"},
+  "plugins": [
+    {"name": "runspare", "source": "./", "description": "Runs heavy commands on the freest of your machines, over SSH."}
+  ]
+}
