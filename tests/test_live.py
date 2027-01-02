@@ -196,6 +196,7 @@ def test_only_the_secret_address_answers(monitor):
             page, policy = answer.read().decode(), answer.headers["Content-Security-Policy"]
         assert "default-src 'none'" in policy and "unsafe-inline" not in policy.split("script-src")[1].split(";")[0]
         assert "runspare" in page and "{{" not in page
+        assert 'id="theme"' in page and "light-dark(#f9f9f9,#0b0b0b)" in page
         assert "No runs" in urllib.request.urlopen(url + "stats").read().decode()
         stats.save({"time": time.time(), "folder": "/p", "project": "p", "command": "make <b>", "host": "new", "status": "ok", "total": 2.0, "run": 1.0}, 10)
         history = urllib.request.urlopen(url + "stats").read().decode()  # without starting again

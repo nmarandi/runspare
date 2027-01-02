@@ -173,7 +173,7 @@ def serve(monitor: Monitor):
     """Start the web server for this computer only. Returns (server, address)."""
     key, nonce = secrets.token_urlsafe(16), secrets.token_urlsafe(16)
     page = Path(__file__).with_name("live.html").read_text(encoding="utf-8")
-    for name, value in (("NONCE", nonce), ("LIGHT", stats.color_vars(stats.LIGHT)), ("DARK", stats.color_vars(stats.DARK)), ("STYLE", stats.STYLE)):
+    for name, value in (("NONCE", nonce), ("DARK", stats.color_vars(stats.DARK)), ("STYLE", stats.STYLE)):
         page = page.replace("{{" + name + "}}", value)
     policy = f"default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-{nonce}'; connect-src 'self'; frame-ancestors 'none'"
 

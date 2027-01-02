@@ -132,7 +132,7 @@ waiting off. `--host NAME` never waits, and `--timeout` does not count the waiti
 `runspare stats` opens one page that updates itself. At the top you see how busy every machine is right now, with moving
 charts of processor, memory, graphics card and temperature, where the next job would go, and which commands wait in line. Below are the last 30 days: how long each
 machine worked and when, which one is faster at each task, which Claude Code or Codex sessions started the runs, and the
-latest runs. New runs appear within 10 seconds.
+latest runs. New runs appear within 10 seconds. A button switches between light and dark.
 
 ![Statistics of the last 30 days: when each machine worked, its share of the work, and the time used per day](https://raw.githubusercontent.com/nmarandi/runspare/main/docs/statistics.png)
 

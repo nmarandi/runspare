@@ -3,6 +3,9 @@
 <title>runspare</title>
 <style>{{STYLE}}
 header{margin:0}
+.state{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px}
+button{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 12px;cursor:pointer}
+button:hover{border-color:var(--soft)}
 .next{font-size:clamp(28px,5vw,44px);font-weight:700;line-height:1.1;letter-spacing:-.03em;margin:28px 0 24px;color:var(--ink);overflow-wrap:anywhere}
 .next i{width:.5em;height:.5em;border-radius:.14em;margin-right:.25em}
 #machines{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px}
@@ -31,7 +34,7 @@ canvas{display:block;width:100%;height:44px;border-bottom:1px solid #2b303a}
 @media(max-width:480px){.machine{grid-template-columns:1fr;padding:20px}.gauge{max-width:180px;margin:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><main>
-<header><h1>runspare</h1><p id="state">Connecting to your machines</p></header>
+<header><h1>runspare</h1><div class="state"><p id="state">Connecting to your machines</p><button id="theme" type="button">Theme</button></div></header>
 <p class="next" id="next" aria-live="polite">Measuring</p>
 <div id="machines"></div>
 <p class="foot">Last <span id="span">minutes</span>. Rings from the outside: processor, memory, graphics card. The next job is a plain command; one that needs a GPU or a tag may go elsewhere.</p>
@@ -42,6 +45,7 @@ canvas{display:block;width:100%;height:44px;border-bottom:1px solid #2b303a}
 const SEGMENTS = 60, NS = "http://www.w3.org/2000/svg";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const cards = new Map();
+const root = document.documentElement, system = matchMedia("(prefers-color-scheme: dark)"), themeButton = document.getElementById("theme");
 let windowSeconds = 300, every = 5, silent = 20, clockGap = 0, stopped = false;
 
 function make(tag, parent, text, kind) {
@@ -57,6 +61,20 @@ function shape(tag, parent, attributes) {
   parent.append(e);
   return e;
 }
+// A cookie, because localStorage would forget the choice: every start of the page has another port.
+function theme(choice) {
+  if (choice) root.style.colorScheme = choice;
+  const dark = (root.style.colorScheme || (system.matches ? "dark" : "light")) === "dark";
+  themeButton.textContent = dark ? "Light theme" : "Dark theme";
+  return dark;
+}
+theme(document.cookie.match(/(?:^|; )runspare_theme=(light|dark)(?:;|$)/)?.[1]);
+system.addEventListener("change", () => theme());
+themeButton.addEventListener("click", () => {
+  const choice = theme() ? "light" : "dark";
+  theme(choice);
+  document.cookie = `runspare_theme=${choice}; path=/; max-age=31536000; samesite=strict`;
+});
 const color = i => i < 8 ? `var(--m${i})` : "#8a8a8a";
 const percent = x => x == null ? "-" : Math.round(x * 100) + "%";
 const degrees = x => x == null ? "-" : Math.round(x * 100) + " °C";  // the charts go from 0 to 100 °C

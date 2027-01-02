@@ -161,8 +161,8 @@ def color_vars(colors) -> str:
 
 
 STYLE = f"""
-:root{{color-scheme:light dark;--page:#f9f9f9;--card:#fff;--ink:#191919;--soft:#666;--line:#e7e7e7;--bad:#dc3c3d;--other:#8a8a8a;{color_vars(LIGHT)}}}
-@media(prefers-color-scheme:dark){{:root{{--page:#0b0b0b;--card:#191919;--ink:#efefef;--soft:#9c9c9c;--line:#303030;{color_vars(DARK)}}}}}
+:root{{color-scheme:light dark;--page:light-dark(#f9f9f9,#0b0b0b);--card:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);--soft:light-dark(#666,#9c9c9c);
+--line:light-dark(#e7e7e7,#303030);--bad:#dc3c3d;--other:#8a8a8a;{color_vars(f"light-dark({a},{b})" for a, b in zip(LIGHT, DARK))}}}
 """ + """
 *{box-sizing:border-box;margin:0}
 body{background:var(--page);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
