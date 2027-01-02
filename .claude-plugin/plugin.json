@@ -1,6 +1,6 @@
 {
   "name": "runspare",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Runs heavy commands on the freest of your machines, over SSH.",
   "author": {"name": "nmarandi"},
   "homepage": "https://github.com/nmarandi/runspare",
