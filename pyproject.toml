@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "runspare"
-version = "0.5.0"
+version = "0.5.1"
 description = "Run heavy commands on the freest of your machines. Works with any AI coding agent."
 readme = "README.md"
 requires-python = ">=3.11"

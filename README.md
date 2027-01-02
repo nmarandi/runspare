@@ -1,5 +1,7 @@
 # runspare
 
+[![runspare on Glama](https://glama.ai/mcp/servers/nmarandi/runspare/badges/score.svg)](https://glama.ai/mcp/servers/nmarandi/runspare)
+
 Run heavy commands on whichever of your machines is freest. Made for AI coding agents such as Claude Code, Claude
 Desktop, Codex and Antigravity, and just as usable by hand.
 

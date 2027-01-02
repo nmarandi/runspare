@@ -4,7 +4,7 @@
     "runspare": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["runspare@0.5.0", "mcp"]
+      "args": ["runspare@0.5.1", "mcp"]
     }
   }
 }
