@@ -119,6 +119,20 @@ def test_linux_temperature_prefers_the_processor(tmp_path):
     assert probe._linux_temperature(str(tmp_path)) == (61.5, True)
 
 
+def test_closing_a_connection_twice_at_once():
+    process = subprocess.Popen([PY, "-c", "input()"], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    real = process.stdin
+
+    class Racing:
+        def close(self):
+            real.close()
+            raise ValueError("PyMemoryView_FromBuffer(): info->buf must not be NULL")  # seen when another thread closes it too
+
+    process.stdin = Racing()
+    live._end(process)
+    assert process.poll() is not None
+
+
 def test_silence_counts_as_offline(monitor):
     m = monitor()
     wait_for(lambda: host(m, "local")["online"], 30)

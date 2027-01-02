@@ -153,7 +153,7 @@ def _end(process) -> None:
     """Closing stdin ends the other side too."""
     try:
         process.stdin.close()
-    except OSError:
+    except (OSError, ValueError):  # ValueError: another thread closes it at the same moment
         pass
     try:
         process.wait(2)
