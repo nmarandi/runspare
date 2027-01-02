@@ -16,6 +16,10 @@ $ runspare --pull dist -- npm run build
 Code makes the choice, so the agent spends no tokens reading `top`. Nothing of ours has to be installed on the other
 machines: they only need SSH and Python 3.9 or newer.
 
+![The live page of runspare stats: a busy laptop, a free desktop, and the next job going to the desktop](https://raw.githubusercontent.com/nmarandi/runspare/main/docs/live.png)
+
+The [live page](#live-load-and-statistics) shows where the next job goes. The pictures here use made-up data.
+
 ## Start
 
 You need SSH keys that already work for the other machines ([how](https://github.com/nmarandi/runspare/blob/main/docs/setup.md)).
@@ -129,6 +133,8 @@ waiting off. `--host NAME` never waits, and `--timeout` does not count the waiti
 charts of processor, memory, graphics card and temperature, where the next job would go, and which commands wait in line. Below are the last 30 days: how long each
 machine worked and when, which one is faster at each task, which Claude Code or Codex sessions started the runs, and the
 latest runs. New runs appear within 10 seconds.
+
+![Statistics of the last 30 days: when each machine worked, its share of the work, and the time used per day](https://raw.githubusercontent.com/nmarandi/runspare/main/docs/statistics.png)
 
 The page works until you press Ctrl+C, and only on this computer. Meanwhile the other machines send a reading every 5
 seconds over one SSH connection each; nothing keeps running there afterwards. `"live_seconds"` in `hosts.json` changes the
