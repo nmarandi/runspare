@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "runspare": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["runspare@0.5.0", "mcp"]
+    }
+  }
+}

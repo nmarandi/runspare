@@ -39,8 +39,11 @@ def test_links_in_the_docs_exist():
 def test_every_file_names_the_same_version():
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     registry = json.loads((ROOT / "server.json").read_text())
-    plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
-    assert {registry["version"], registry["packages"][0]["version"], plugin["version"]} == {version}
+    plugins = [json.loads((ROOT / name).read_text())["version"] for name in
+               (".claude-plugin/plugin.json", "gemini-extension.json", "plugins/copilot/plugin.json")]
+    assert {registry["version"], registry["packages"][0]["version"], *plugins} == {version}
+    copilot = json.loads((ROOT / "plugins" / "copilot" / "mcp.json").read_text())["mcpServers"]["runspare"]
+    assert copilot["args"] == [f"runspare@{version}", "mcp"]
 
 
 def test_the_registry_can_confirm_the_owner():

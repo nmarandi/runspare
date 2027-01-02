@@ -1,0 +1,12 @@
+{
+  "name": "runspare",
+  "version": "0.5.0",
+  "description": "Runs heavy commands on the freest of your machines, over SSH.",
+  "mcpServers": {
+    "runspare": {
+      "command": "uvx",
+      "args": ["--from", "${extensionPath}", "runspare", "mcp"],
+      "timeout": 3600000
+    }
+  }
+}

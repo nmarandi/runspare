@@ -59,17 +59,26 @@ Then raise the limit in `~/.codex/config.toml`, because Codex stops waiting afte
 ## Gemini CLI
 
 ```sh
+gemini extensions install https://github.com/nmarandi/runspare
+```
+
+This needs `uv` and allows one hour per call. Or connect an installed `runspare` yourself; `--timeout` is in milliseconds:
+
+```sh
 gemini mcp add --scope user --timeout 3600000 runspare runspare mcp
 ```
 
-`--timeout` is in milliseconds. ([source](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md))
+Gemini CLI does not pass `SSH_AUTH_SOCK` on, so a key that only your SSH agent holds does not work there.
+([source](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md))
 
 ## GitHub Copilot CLI
 
 ```sh
-copilot mcp add runspare -- runspare mcp
+copilot mcp add --timeout 3600000 runspare -- runspare mcp
 ```
 
+`--timeout` is in milliseconds. Copilot's documentation describes a limit for long calls, but 12-minute calls also finished
+without this setting (Copilot CLI 1.0.129). The plugin in `plugins/copilot` cannot set one.
 ([source](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers))
 
 ## VS Code
@@ -96,4 +105,4 @@ Most accept the same `mcpServers` block as [Claude Desktop](../examples/claude_d
 MCP over stdio, and its command is `runspare mcp`. Agents without MCP can call the `runspare` command directly.
 
 These settings were checked against each agent's documentation in January 2027. Our tests use the official MCP client
-library, not the agents themselves.
+library, not the agents themselves. The Gemini extension and the Copilot plugin were also installed and started by hand.

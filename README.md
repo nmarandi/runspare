@@ -51,8 +51,8 @@ Last, connect your agent:
 | Agent | Command |
 |---|---|
 | Codex | `codex mcp add runspare -- runspare mcp` |
-| Gemini CLI | `gemini mcp add --scope user --timeout 3600000 runspare runspare mcp` |
-| GitHub Copilot CLI | `copilot mcp add runspare -- runspare mcp` |
+| Gemini CLI | `gemini extensions install https://github.com/nmarandi/runspare` (needs uv) |
+| GitHub Copilot CLI | `copilot mcp add --timeout 3600000 runspare -- runspare mcp` |
 | VS Code | `code --add-mcp '{"name":"runspare","type":"stdio","command":"runspare","args":["mcp"]}'` |
 | Claude Desktop, Cursor, Antigravity, others | [a few lines in a settings file](https://github.com/nmarandi/runspare/blob/main/docs/agents.md) |
 

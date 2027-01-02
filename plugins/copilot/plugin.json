@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "runspare",
+  "version": "0.5.0",
+  "description": "Runs heavy commands on the freest of your machines, over SSH.",
+  "author": {"name": "nmarandi", "url": "https://github.com/nmarandi"},
+  "homepage": "https://github.com/nmarandi/runspare",
+  "repository": "https://github.com/nmarandi/runspare",
+  "license": "MIT",
+  "keywords": ["ssh", "remote", "build", "mcp", "performance"]
+}
