@@ -98,6 +98,12 @@ def test_first_come_first_served(quick):
     assert rows == order
 
 
+def test_two_tasks_in_the_same_clock_tick_keep_their_order(monkeypatch):
+    monkeypatch.setattr(waiting.time, "time_ns", lambda: 1)
+    first, second = (waiting.Line({"project": "p", "command": "x"}).name for _ in range(2))
+    assert first < second
+
+
 def test_tasks_for_other_machines_do_not_block(quick):
     line = waiting.Line({"project": "p", "command": "gpu job"})
     nothing = lambda reasons: dispatch.choose(quick.cfg, {h: load(0.99) for h in FULL}, gpu=False, needs=(), shell="none", excluded=reasons)  # noqa: E731

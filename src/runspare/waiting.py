@@ -1,5 +1,6 @@
 """The line of tasks on this computer that wait for a free machine. Every task checks for itself; nothing else runs."""
 
+import itertools
 import json
 import os
 import threading
@@ -16,6 +17,7 @@ SETTLE_SECONDS = 10  # until a started task shows up in the load
 START_SECONDS = 120  # copying files must not keep a machine reserved for longer
 MAX_COMMAND = 300
 WAITING = "waiting for a free machine"
+NUMBERS = itertools.count()
 
 
 @contextmanager
@@ -56,7 +58,7 @@ class Line:
 
     def __init__(self, about: dict):
         self.about = {**about, "command": about["command"][:MAX_COMMAND], "since": time.time()}
-        self.name = f"{time.time_ns():020}-{os.getpid()}-{threading.get_ident()}"
+        self.name = f"{time.time_ns():020}-{os.getpid()}-{next(NUMBERS):09}"  # a clock tick can be 15 ms long
         self.place = self.reserved = None
         self.timers = []
 
