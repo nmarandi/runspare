@@ -3,13 +3,13 @@
   "name": "io.github.nmarandi/runspare",
   "title": "runspare",
   "description": "Runs heavy commands on the freest of your machines, over SSH.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "repository": {"source": "github", "url": "https://github.com/nmarandi/runspare"},
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "runspare",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "runtimeHint": "uvx",
       "transport": {"type": "stdio"},
       "packageArguments": [{"type": "positional", "value": "mcp"}]
