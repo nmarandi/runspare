@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -11,12 +12,12 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePath
 
-from . import files, sessions, stats
+from . import files, sessions, stats, waiting
 from .config import Config, ConfigError, Host, Project, check_command, load_project, state_dir
 from .metrics import collect_all
 from .runner import (Busy, FileLock, RunnerError, build_env, check_rel, receive_files, run_process,
                      safe_join, shell_argv)
-from .scoring import choose, cpu_busy, decision_line, score_host, why_not
+from .scoring import choose, cpu_busy, decision_line, score_host, too_busy, why_not
 from .session import SSH_OPTIONS, Cancelled, ConnectionLost, StartFailure, run_remote, ssh_argv
 from .shells import first_program, join_words
 
@@ -47,7 +48,8 @@ class Result:
     reasons: dict = field(default_factory=dict)
     exit_code: int = 125
     error: str | None = None
-    duration_seconds: float = 0.0
+    duration_seconds: float = 0.0  # without the waiting
+    waited_seconds: float = 0.0  # for a free machine
     pulled_files: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
     log_file: str | None = None
@@ -238,6 +240,7 @@ class _Run:
         self.pull = _pull_paths(self.root, self.cwd, req.pull, self.project)
         self.result = Result()
         self.started = self.ended = None  # when the command itself ran
+        self.line = None  # our place among the tasks that wait for a free machine
 
     def warn(self, text: str) -> None:
         self.result.warnings.append(text)
@@ -258,6 +261,8 @@ class _Run:
     def on_command(self, running: bool) -> None:
         if running:
             self.started, self.ended = time.monotonic(), None
+            if self.line:
+                self.line.started()
         else:
             self.ended = time.monotonic()
 
@@ -266,7 +271,7 @@ class _Run:
             return
         subdir = self.cwd.relative_to(self.root).as_posix()
         problem = save_run(self.cfg, {
-            "time": round(began), "folder": str(self.cwd), "project": self.root.name + ("" if subdir == "." else f"/{subdir}"),
+            "time": round(began + self.result.waited_seconds), "folder": str(self.cwd), "project": self.root.name + ("" if subdir == "." else f"/{subdir}"),
             "command": self.command, "host": self.result.host, "status": self.result.status,
             "total": self.result.duration_seconds, "run": round((self.ended or time.monotonic()) - self.started, 2), **sessions.current()})
         if problem:
@@ -289,7 +294,9 @@ class _Run:
             self.result.status = "cancelled"
             raise
         finally:
-            self.result.duration_seconds = round(time.monotonic() - start, 2)
+            if self.line:
+                self.line.leave()
+            self.result.duration_seconds = round(time.monotonic() - start - self.result.waited_seconds, 2)
             self.save(began)
             if lock:
                 lock.release()
@@ -312,14 +319,14 @@ class _Run:
             return self.fail(str(e))
 
     def on_best_host(self) -> Result:
-        metrics = collect_all(self.cfg.hosts, self.req.gpu)
         excluded = {h.alias: reason for h in self.cfg.hosts if not h.local and (reason := self.untrusted(h))}
         for reason in set(excluded.values()):
             self.warn(reason)
+        if self.cfg.max_wait_minutes and not self.req.dry_run:
+            self.line = waiting.Line({"project": self.root.name, "command": self.command, **sessions.current()})
+        deadline = time.monotonic() + self.cfg.max_wait_minutes * 60
         while True:
-            if self.cancel.is_set():
-                raise Cancelled
-            decision = choose(self.cfg, metrics, gpu=self.req.gpu, needs=self.needs, shell=self.shell, excluded=excluded)
+            decision = self.decide(excluded, deadline)
             self.result.scores, self.result.reasons, self.result.host = decision.scores, decision.reasons, decision.alias
             for text in decision.warnings:
                 self.warn(text)
@@ -332,6 +339,53 @@ class _Run:
             except (StartFailure, ConfigError) as e:
                 excluded[host.alias] = str(e)
                 self.warn(f"{host.alias} could not start the command: {e}")
+                if self.line:
+                    self.line.leave()
+
+    def decide(self, excluded: dict, deadline: float):
+        """Choose a host, and wait in line while all that could take the command are busy."""
+        def pick(more):
+            return choose(self.cfg, metrics, gpu=self.req.gpu, needs=self.needs, shell=self.shell, excluded={**more, **excluded})
+
+        began, told, before = time.monotonic(), None, {}
+        try:
+            while True:
+                metrics = collect_all(self.cfg.hosts, self.req.gpu)
+                if self.cancel.is_set():
+                    raise Cancelled
+                decision = pick({})
+                usable = [h for h in self.cfg.hosts if h.alias not in decision.reasons]
+                busy = {h.alias: why for h in usable if (why := too_busy(self.cfg, h, metrics[h.alias]))}
+                if self.req.dry_run and self.cfg.max_wait_minutes and usable and len(busy) == len(usable):
+                    self.on_message("every machine is busy, so a real run would wait for a free one")
+                if not self.line or decision.alias is None:
+                    return decision
+                names = [h.alias for h in usable]
+                try:
+                    found, place = self.line.take(names, {**before, **busy}, pick, late=time.monotonic() >= deadline)
+                    while not found:
+                        if place != told:
+                            told = place
+                            why = "; ".join(f"{a}: {reason}" for a, reason in busy.items()) or "other tasks go first"
+                            self.on_message(f"{waiting.WAITING}, number {place} in line ({why}). This task starts by itself, "
+                                            f"in {math.ceil(max(deadline - time.monotonic(), 1) / 60)} min at the latest")
+                        place, blocked = self.line.look(names)
+                        left = deadline - time.monotonic()
+                        if self.cancel.wait(max(min(1 if blocked else waiting.CHECK_SECONDS, left), 0)):
+                            raise Cancelled
+                        if not blocked or left <= 0:
+                            break
+                except (OSError, Busy) as e:
+                    self.warn(f"the waiting line does not work, so this starts now: {e}")
+                    return decision
+                if found:
+                    if told and time.monotonic() >= deadline:
+                        self.warn(f"no machine got free in {self.cfg.max_wait_minutes:g} minutes, so this starts anyway on the freest one")
+                    return found
+                before = {a: "busy a moment ago" for a in busy}
+        finally:
+            if told:
+                self.result.waited_seconds = round(self.result.waited_seconds + time.monotonic() - began, 2)
 
     def on_host(self, host: Host) -> Result:
         self.started = self.ended = None

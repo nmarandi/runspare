@@ -194,7 +194,7 @@ def test_mcp_keeps_output_after_a_lost_connection(monkeypatch, tmp_path, config)
 
     monkeypatch.setattr(mcp_server, "run", lost)
     monkeypatch.setattr(mcp_server, "load_config", config)
-    got = mcp_server._work(threading.Event(), None, "x", str(tmp_path), False, [], "auto", 5, False, [], None, {})
+    got = mcp_server._work(threading.Event(), print, None, "x", str(tmp_path), False, [], "auto", 5, False, [], None, {})
     assert got["stdout"] == "partial"
 
 

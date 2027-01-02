@@ -23,7 +23,7 @@ SHELL = next(iter(SHELLS))
 def ask(home, tmp_path):
     """ask(tool, arguments) talks to the real server over stdio."""
     (home / ".runspare").mkdir(exist_ok=True)
-    config = {"version": 1, "hosts": [{"alias": "local", "local": True, "os": OS, "shells": SHELLS}]}
+    config = {"version": 1, "max_wait_minutes": 0, "hosts": [{"alias": "local", "local": True, "os": OS, "shells": SHELLS}]}
     (home / ".runspare" / "hosts.json").write_text(json.dumps(config))
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
 

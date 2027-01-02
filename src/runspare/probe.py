@@ -178,6 +178,19 @@ def _busy(before):
     return before, None
 
 
+def once(gpu):
+    """One reading. Linux and macOS report the processor use of this moment besides their one-minute average."""
+    try:
+        before = None if os.name == "nt" else _ticks()
+    except (OSError, ValueError, IndexError):
+        before = None
+    data = measure(gpu)
+    if before:
+        time.sleep(0.5)
+        data["cpu_percent"] = _busy(before)[1]
+    return data
+
+
 def readings(seconds):
     """Measure again and again. cpu_percent is the processor use since the reading before."""
     windows = os.name == "nt"  # measure() already reports it there
@@ -212,4 +225,4 @@ def watch(stdin, seconds):
 
 
 if __name__ == "__main__":
-    print(json.dumps(measure(True)))
+    print(json.dumps(once(True)))

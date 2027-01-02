@@ -15,6 +15,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from .config import SHELLS, SYNC_MODES, ConfigError, load_config, state_dir
 from .dispatch import Request, Result, hosts_status, run
 from .session import Cancelled
+from .waiting import WAITING
 
 HEAD, TAIL = 5_000, 15_000
 KEEP_LOGS = 50
@@ -22,6 +23,7 @@ PROGRESS_SECONDS = 10
 
 INSTRUCTIONS = """Runs heavy commands on the freest of the user's machines.
 Use run_on_best_host for builds, full test suites, benchmarks, batch scripts and ML or OCR jobs. It compares the machines itself, so do not check load first.
+When all machines are busy, the command waits in line and starts by itself; "waited_seconds" in the result says how long. Do not send it again.
 Run quick, interactive, git and file-editing commands locally instead. After a "connection_lost" result, do not simply run the command again: it may have finished."""
 
 running: set[threading.Event] = set()  # one cancel event per running command
@@ -70,7 +72,7 @@ def _open_log():
     return path, os.fdopen(descriptor, "wb")
 
 
-def _work(cancel: threading.Event, host, command, cwd, require_gpu, pull_paths, sync_mode, timeout, dry_run, needs, shell, env):
+def _work(cancel: threading.Event, say, host, command, cwd, require_gpu, pull_paths, sync_mode, timeout, dry_run, needs, shell, env):
     streams = {"stdout": Capture(), "stderr": Capture()}
     log = path = None
     lock = threading.Lock()
@@ -93,7 +95,7 @@ def _work(cancel: threading.Event, host, command, cwd, require_gpu, pull_paths, 
                 raise ConfigError(f"{name} must be one of {', '.join(k for k in known if k)}")
         request = Request(cwd=Path(cwd), command=command, host=host, gpu=require_gpu, needs=tuple(needs), pull=tuple(pull_paths),
                           sync=sync_mode, shell=shell, timeout=timeout, env=env, dry_run=dry_run)
-        result = run(load_config(), request, output, lambda text: None, cancel)
+        result = run(load_config(), request, output, say, cancel)
     except ConfigError as e:
         result = Result(error=str(e))
     except Cancelled:
@@ -113,6 +115,11 @@ def _work(cancel: threading.Event, host, command, cwd, require_gpu, pull_paths, 
 
 async def _run(ctx: Context, *args) -> dict[str, Any]:
     cancel = threading.Event()
+    doing = "running"
+
+    def say(text):
+        nonlocal doing
+        doing = text if text.startswith(WAITING) else "running"
 
     async def tick():
         try:
@@ -120,13 +127,13 @@ async def _run(ctx: Context, *args) -> dict[str, Any]:
             while True:
                 await anyio.sleep(PROGRESS_SECONDS)
                 seconds += PROGRESS_SECONDS
-                await ctx.report_progress(seconds, message=f"running for {seconds} seconds")
+                await ctx.report_progress(seconds, message=f"{doing} ({seconds} seconds so far)")
         finally:  # also reached when the client cancels, while the thread below is still waited for
             cancel.set()
 
     async with anyio.create_task_group() as group:
         group.start_soon(tick)
-        answer = await anyio.to_thread.run_sync(_work, cancel, *args)
+        answer = await anyio.to_thread.run_sync(_work, cancel, say, *args)
         group.cancel_scope.cancel()
     return answer
 
@@ -155,7 +162,7 @@ async def run_on_best_host(ctx: Context, command: str, cwd: str, require_gpu: bo
         require_gpu: Only machines with enough free GPU memory.
         pull_paths: Result files or folders to copy back, such as ["dist"].
         sync_mode: auto, builtin, rsync, syncthing, git or none.
-        timeout: Seconds before the command is stopped.
+        timeout: Seconds before the command is stopped, not counting the time it waits for a free machine.
         dry_run: Show the choice and the plan without running anything.
         needs: Only machines with all these tags, such as ["docker"] or ["linux"].
         shell: bash, sh, zsh or powershell.

@@ -25,6 +25,8 @@ background:radial-gradient(circle at 20% 55%,#232a38,#14171e 62%);transition:box
 canvas{display:block;width:100%;height:44px;border-bottom:1px solid #2b303a}
 .foot{margin-top:12px;font-size:13px}
 .history{margin-top:64px}.history>h2{font-size:26px;letter-spacing:-.02em;margin-bottom:16px}
+#tasks{list-style:none;margin-top:16px}#tasks li{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 0}#tasks li+li{border-top:1px solid var(--line)}
+#tasks code{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
 .still *{animation:none!important}
 @media(max-width:480px){.machine{grid-template-columns:1fr;padding:20px}.gauge{max-width:180px;margin:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -33,6 +35,7 @@ canvas{display:block;width:100%;height:44px;border-bottom:1px solid #2b303a}
 <p class="next" id="next" aria-live="polite">Measuring</p>
 <div id="machines"></div>
 <p class="foot">Last <span id="span">minutes</span>. Rings from the outside: processor, memory, graphics card. The next job is a plain command; one that needs a GPU or a tag may go elsewhere.</p>
+<section id="line" hidden><h2>Waiting in line</h2><ol class="card" id="tasks"></ol></section>
 <div class="history"><h2>Last 30 days</h2><div id="history"></div></div>
 </main><script nonce="{{NONCE}}">
 "use strict";
@@ -115,8 +118,18 @@ function update(data) {
     c.lanes[2].lane.hidden = !hasCard;
     c.rings[2].forEach(segment => segment.style.display = hasCard ? "" : "none");
   }
+  document.getElementById("line").hidden = !data.waiting.length;
+  const tasks = document.getElementById("tasks");
+  tasks.textContent = "";
+  data.waiting.forEach((task, n) => {
+    const row = make("li", tasks);
+    make("b", row, `${n + 1}.`, "num");
+    make("code", row, task.command);
+    make("small", row, [task.project, task.session].filter(Boolean).join(", "));
+    make("small", row, `${Math.floor(task.seconds / 60)}m ${String(task.seconds % 60).padStart(2, "0")}s`, "num");
+  });
   const chosen = data.hosts.find(h => h.name === data.next), title = document.getElementById("next");
-  const text = chosen ? `Next job goes to ${chosen.name}` : data.hosts.every(h => h.online || h.error) ? "No machine can take a job" : "Measuring";
+  const text = chosen ? `Next job goes to ${chosen.name}` : data.full ? "All machines are busy, so the next job waits" : data.hosts.every(h => h.online || h.error) ? "No machine can take a job" : "Measuring";
   if (title.dataset.text !== text) {
     title.dataset.text = text;
     title.textContent = "";

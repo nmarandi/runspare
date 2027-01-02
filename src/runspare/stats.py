@@ -11,7 +11,7 @@ from statistics import median
 
 from . import sessions
 from .config import state_dir
-from .runner import Busy, FileLock
+from .runner import lock_soon
 
 DAYS = 30
 MAX_COMMAND = 300
@@ -44,15 +44,7 @@ def save(row: dict, keep: int) -> None:
         row = {**row, "command": row["command"][:MAX_COMMAND] + "..."}
     path = history_file()
     path.parent.mkdir(parents=True, exist_ok=True)
-    end = time.monotonic() + 2
-    while True:
-        try:
-            lock = FileLock(path.with_suffix(".lock"))
-            break
-        except Busy:
-            if time.monotonic() > end:
-                raise
-            time.sleep(0.01)
+    lock = lock_soon(path.with_suffix(".lock"))
     try:
         with os.fdopen(_private(path, os.O_APPEND), "ab") as f:
             f.write(json.dumps(row).encode() + b"\n")

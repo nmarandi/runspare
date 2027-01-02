@@ -5,6 +5,9 @@
   "min_free_vram_mb": 2048,
   "history_runs": 10000,
   "live_seconds": 5,
+  "busy_cpu_percent": 90,
+  "busy_memory_percent": 85,
+  "max_wait_minutes": 10,
   "allow": [],
   "deny": ["rm -rf /"],
   "hosts": [

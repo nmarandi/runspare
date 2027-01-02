@@ -17,7 +17,7 @@ PY = sys.executable
 def cli(home, tmp_path):
     """Run the real command in a new process, with only a local host."""
     (home / ".runspare").mkdir(exist_ok=True)
-    config = {"version": 1, "deny": ["forbidden"], "hosts": [{"alias": "local", "local": True, "os": OS, "shells": SHELLS}]}
+    config = {"version": 1, "max_wait_minutes": 0, "deny": ["forbidden"], "hosts": [{"alias": "local", "local": True, "os": OS, "shells": SHELLS}]}
     (home / ".runspare" / "hosts.json").write_text(json.dumps(config))
     work = tmp_path / "w"
     work.mkdir()

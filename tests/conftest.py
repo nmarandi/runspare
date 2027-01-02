@@ -21,12 +21,12 @@ OS = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux")
 
 @pytest.fixture
 def config():
-    """Build a Config from short host overrides: config(local={...}, a={...})."""
+    """Build a Config from short host overrides: config(local={...}, a={...}). Commands never wait in line, unless asked."""
 
     def build(local=None, top=None, **remotes):
         hosts = [{"alias": "local", "local": True, "os": "linux", "shells": {"bash": "/bin/bash"}, **(local or {})}]
         for alias, extra in remotes.items():
             hosts.append({"alias": alias, "ssh": alias, "os": "linux", "shells": {"bash": "/bin/bash"}, **extra})
-        return parse_config({"version": 1, "hosts": hosts, **(top or {})})
+        return parse_config({"version": 1, "hosts": hosts, "max_wait_minutes": 0, **(top or {})})
 
     return build

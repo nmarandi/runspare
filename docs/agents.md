@@ -13,6 +13,13 @@ which commands to send.
 stopped or keep running, depending on the agent. While it runs, asking for the same command again is refused. The
 examples allow one hour; `run_on_best_host` itself stops after 600 seconds unless `timeout` says otherwise.
 
+**When all machines are busy,** the command waits up to 10 minutes (`max_wait_minutes` in `hosts.json`) before it starts, and
+that counts towards the agent's own time limit. The `runspare` command prints why it waits and its place in line. The tools
+send the same as progress, which an app may show only to you, and report `waited_seconds` at the end. The agent should not
+send the command again: it keeps its place and starts by itself. Claude Code moves calls of over 2 minutes to the
+background, so it can go on with other work and gets the result later
+([source](https://code.claude.com/docs/en/mcp)).
+
 If an app cannot find `runspare`, use its full path, which `which runspare` or `where runspare` prints.
 
 ## Claude Code

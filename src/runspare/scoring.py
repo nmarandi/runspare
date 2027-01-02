@@ -28,6 +28,21 @@ def cpu_busy(host: Host, m: Metrics) -> float:
     return _clamp(m.cpu_percent / 100 if use_percent else m.load1 / m.cores)
 
 
+def cpu_now(host: Host, m: Metrics) -> float:
+    """Without the delay of load1, which is the average of the last minute."""
+    return cpu_busy(host, m) if m.cpu_percent is None else _clamp(m.cpu_percent / 100)
+
+
+def too_busy(cfg: Config, host: Host, m: Metrics) -> str | None:
+    if m.online:
+        cpu, memory = cpu_now(host, m), _clamp(1 - m.mem_available / m.mem_total)
+        if cpu * 100 > cfg.busy_cpu_percent:
+            return f"processor {cpu:.0%} busy"
+        if memory * 100 > cfg.busy_memory_percent:
+            return f"memory {memory:.0%} in use"
+    return None
+
+
 def score_host(cfg: Config, host: Host, m: Metrics, gpu: bool) -> float:
     score = cfg.cpu_weight * cpu_busy(host, m) + cfg.mem_weight * _clamp(1 - m.mem_available / m.mem_total)
     card = _freest(m.gpus) if gpu else None

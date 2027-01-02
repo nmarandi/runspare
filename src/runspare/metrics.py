@@ -151,7 +151,7 @@ def probe(host: Host, gpu: bool) -> Metrics:
     source = "local_probe" if host.local else "ssh_fallback"
     try:
         if host.local:
-            data = probe_script.measure(gpu)
+            data = probe_script.once(gpu)
         else:
             done = subprocess.run(ssh_argv(host), input=program(Path(probe_script.__file__).read_text(encoding="utf-8")),
                                   capture_output=True, timeout=PROBE_SECONDS)

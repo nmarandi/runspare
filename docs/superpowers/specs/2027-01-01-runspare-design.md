@@ -22,7 +22,7 @@ It must work for anyone's mix of machines, not one person's setup (Owner).
 ### Non-goals
 
 - Isolating untrusted commands or separating users. Hosts belong to one person who trusts them.
-- Queues, job history, retries of a started command, or splitting one job over several hosts.
+- Queues (added later, see `2027-01-02-queue-design.md`), job history, retries of a started command, or splitting one job over several hosts.
 - Interactive commands or commands that need stdin.
 - Implementing GNU Parallel, distcc, BuildKit, Ray or Nomad. They appear only in the docs appendix.
 

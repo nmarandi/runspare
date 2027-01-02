@@ -63,7 +63,8 @@ Last, connect your agent:
 1. **Measure.** All machines are asked at once, through [Glances 5](https://github.com/nicolargo/glances) if you run
    it, otherwise through a small probe over SSH.
 2. **Choose.** The score is `0.6 * CPU + 0.4 * memory in use`; lower is freer. Another machine must win by 0.08, so
-   near ties stay here. Only machines with the needed GPU memory, tags and shell count.
+   near ties stay here. Only machines with the needed GPU memory, tags and shell count. If all of them are busy, the
+   command [waits in line](#when-all-machines-are-busy).
 3. **Copy.** Only changed files are sent. In git projects, files git ignores stay here.
 4. **Run.** Output appears live and the exit code is the command's own.
 5. **Bring back** the files you asked for with `--pull`. A local file that gets replaced is saved first in
@@ -110,10 +111,20 @@ Approve it once with `runspare trust`. Until then the project only runs locally.
 | `syncthing` | [Syncthing](https://github.com/nmarandi/runspare/blob/main/docs/setup.md#syncthing) already keeps the project on both machines |
 | `none` | the command needs no project files |
 
+## When all machines are busy
+
+A machine with over 90% processor use or over 85% memory in use gets no new command. If that is true for every machine
+that could take it, the command waits, says why and its place in line, and starts by itself once a machine is free.
+First come, first served, over all terminals and agents on this computer. After 10 minutes it starts anyway on the freest
+machine. Commands started together also go one by one: the next one waits until the last one shows up in the load.
+
+Change this in `hosts.json` with `"busy_cpu_percent"`, `"busy_memory_percent"` and `"max_wait_minutes"`; 0 minutes turns
+waiting off. `--host NAME` never waits, and `--timeout` does not count the waiting.
+
 ## Live load and statistics
 
 `runspare stats` opens one page that updates itself. At the top you see how busy every machine is right now, with moving
-charts of processor, memory, graphics card and temperature, and where the next job would go. Below are the last 30 days: how long each
+charts of processor, memory, graphics card and temperature, where the next job would go, and which commands wait in line. Below are the last 30 days: how long each
 machine worked and when, which one is faster at each task, which Claude Code or Codex sessions started the runs, and the
 latest runs. New runs appear within 10 seconds.
 
@@ -135,8 +146,8 @@ are kept: 10000 unless you change it, and 0 saves none. Delete that file to forg
 - Local environment variables are not copied. Use `--env`.
 - A lost connection, or a laptop asleep for over 2 minutes, stops the command.
 - On Linux and macOS, killing `runspare` itself with `kill -9` leaves a command it runs on this machine running.
-- The score measures how busy a machine is, not how fast. Several commands started at the same instant may pick the
-  same machine.
+- The score measures how busy a machine is, not how fast.
+- Only commands started on this computer wait in one line. What other computers start there just counts as load.
 - An edit that changes neither a file's size nor its modification time is not noticed.
 
 ## Tested

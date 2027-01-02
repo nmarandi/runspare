@@ -11,10 +11,10 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import probe, stats
+from . import probe, stats, waiting
 from .config import Config, Host, state_dir
 from .metrics import Metrics, degrees, from_probe
-from .scoring import choose, cpu_busy, score_host
+from .scoring import choose, cpu_now, score_host, too_busy
 from .session import program, ssh_argv
 
 RETRY_SECONDS = 5
@@ -111,13 +111,12 @@ class Monitor:
         m = from_probe("live", data)
         now = time.time()
         temp = degrees(data)
-        busy = cpu_busy(host, m) if m.cpu_percent is None else min(max(m.cpu_percent / 100, 0.0), 1.0)
         card = max(m.gpus, key=lambda g: g.util or 0, default=None)
         with self.lock:
             self.last[host.alias], self.seen[host.alias] = m, now
             self.temps[host.alias] = temp, data.get("temp_sure") is True
             self.errors.pop(host.alias, None)
-            self.points[host.alias].append((round(now, 2), round(busy, 3), round(min(max(1 - m.mem_available / m.mem_total, 0.0), 1.0), 3),
+            self.points[host.alias].append((round(now, 2), round(cpu_now(host, m), 3), round(min(max(1 - m.mem_available / m.mem_total, 0.0), 1.0), 3),
                                             card and card.util, temp and round(temp / 100, 3)))
 
     def snapshot(self) -> dict:
@@ -145,8 +144,9 @@ class Monitor:
             rows.append(row)
         ready = all(r["online"] or r["error"] for r in rows)
         shell = "bash" if any("bash" in h.shells for h in self.cfg.hosts) else next(iter(self.cfg.local.shells))
-        following = choose(self.cfg, metrics, gpu=False, needs=(), shell=shell, excluded={}).alias if ready else None
-        return {"now": now, "window": self.window, "every": self.every, "silent": self.silent, "next": following, "hosts": rows}
+        full = {h.alias: why for h in self.cfg.hosts if self.cfg.max_wait_minutes and (why := too_busy(self.cfg, h, metrics[h.alias]))}
+        following, anyway = (choose(self.cfg, metrics, gpu=False, needs=(), shell=shell, excluded=e).alias if ready else None for e in (full, {}))
+        return {"now": now, "window": self.window, "every": self.every, "silent": self.silent, "next": following, "full": bool(anyway and not following), "waiting": waiting.show(now), "hosts": rows}
 
 
 def _end(process) -> None:

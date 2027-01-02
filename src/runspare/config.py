@@ -56,6 +56,9 @@ class Config:
     deny: tuple
     history_runs: int  # how many runs `runspare stats` remembers; 0 saves none
     live_seconds: int  # time between two readings on the page of `runspare stats`
+    busy_cpu_percent: float  # a machine above one of these two gets no new task
+    busy_memory_percent: float
+    max_wait_minutes: float  # then a waiting task runs anyway; 0 never waits
 
     @property
     def local(self) -> Host:
@@ -203,7 +206,15 @@ def parse_config(data) -> Config:
     live_seconds = r.take("live_seconds", int, 5)
     if not 1 <= live_seconds <= 60:
         raise ConfigError("hosts.json: live_seconds must be from 1 to 60")
-    config = Config(hosts, margin, cpu, mem, vram, _regexes(r, "allow"), _regexes(r, "deny"), history_runs, live_seconds)
+    limits = []
+    for key, default in (("busy_cpu_percent", 90), ("busy_memory_percent", 85)):
+        limits.append(r.take(key, float, default))
+        if not 1 <= limits[-1] <= 100:
+            raise ConfigError(f"hosts.json: {key} must be from 1 to 100")
+    max_wait = r.take("max_wait_minutes", float, 10)
+    if not 0 <= max_wait <= 1440:
+        raise ConfigError("hosts.json: max_wait_minutes must be from 0 (never wait) to 1440")
+    config = Config(hosts, margin, cpu, mem, vram, _regexes(r, "allow"), _regexes(r, "deny"), history_runs, live_seconds, *limits, max_wait)
     r.done()
     return config
 

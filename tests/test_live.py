@@ -84,6 +84,25 @@ def test_temperature(config):
     assert got[0]["gpu"]["temp"] == 51
 
 
+def test_the_page_tells_when_the_next_job_waits(config):
+    from runspare import waiting
+    from runspare.scoring import Decision
+
+    m = live.Monitor(config(top={"max_wait_minutes": 10}, a={}))
+    data = {"cores": 4, "mem_total": 100, "mem_available": 50}
+    for h, cpu in zip(m.cfg.hosts, (95, 20)):
+        m._add(h, {**data, "cpu_percent": cpu})
+    got = m.snapshot()
+    assert (got["next"], got["full"], got["waiting"]) == ("a", False, [])
+    m._add(m.cfg.hosts[1], {**data, "cpu_percent": 95})
+    line = waiting.Line({"project": "p", "command": "make", "agent": "Codex", "session": "0123456789"})
+    line.take(["a"], {}, lambda reasons: Decision(None), late=False)
+    got = m.snapshot()
+    line.leave()
+    assert (got["next"], got["full"]) == (None, True)
+    assert [(t["command"], t["project"], t["session"]) for t in got["waiting"]] == [("make", "p", "Codex 01234567")]
+
+
 def test_linux_temperature_prefers_the_processor(tmp_path):
     def write(path, text):
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)

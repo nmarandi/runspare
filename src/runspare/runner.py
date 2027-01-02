@@ -162,6 +162,18 @@ class FileLock:
         self.file.close()
 
 
+def lock_soon(path, seconds=2):
+    """A FileLock for a few quick steps that others also do."""
+    end = time.monotonic() + seconds
+    while True:
+        try:
+            return FileLock(path)
+        except Busy:
+            if time.monotonic() > end:
+                raise
+            time.sleep(0.01)
+
+
 def shell_argv(name, path, command):
     """Return (argv, extra environment) that runs command in the shell."""
     if name == "powershell":
